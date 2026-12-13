@@ -17,7 +17,8 @@ description: >-
 
 > **הידור PDF ובקרת איכות חזותית בסביבת ענן (Linux — התקנה לפי דרישה בלבד):** אם `xelatex` או `typst` אינם מותקנים עדיין בשיחה ונדרש הידור PDF, הרץ פעם אחת `bash <SKILL_DIR>/scripts/setup_xelatex_linux.sh` (מתקין `XeLaTeX`, `pdftoppm` וגופנים עבריים) או `bash <SKILL_DIR>/scripts/setup_typst_linux.sh` (מתקין `Typst`, `pdftoppm` וגופנים עבריים). לאחר ההידור, הפק צילומי עמודים לבקרת איכות חזותית באמצעות `python3 <SKILL_DIR>/scripts/render_pages.py --pdf book.pdf --out-dir shots --pages 1-6`.
 
-> להפקת ספר אקדמי מלא ממקור עתיק (תרגום ← מקבילות ← מבוא מדעי ← הערות ← מפתחות ← LaTeX), קרא את [scholarly-book-workflow.md](./references/scholarly-book-workflow.md).
+> להפקת ספר אקדמי מלא ממקור עתיק (תרגום ← מקבילות ← מבוא מדעי ← הערות ← מפתחות ← LaTeX), קרא את [scholarly-book-workflow.md](./references/scholarly-book-workflow.md).  
+> **חובה לפני כתיבת הערות שוליים או חילופי נוסחאות:** קרא ופעל לפי תקן הכתיבה ב-[scholarly-footnotes-style.md](./references/scholarly-footnotes-style.md) (קוד הפניות אקדמי, הפרדת מנגנונים, משלב נבחר ומדיניות עיונים).
 
 ---
 
