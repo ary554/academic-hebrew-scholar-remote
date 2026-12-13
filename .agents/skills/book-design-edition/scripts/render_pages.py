@@ -15,12 +15,17 @@ Usage:
 import argparse
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 from typing import List, Optional
 
 
 def find_chromium_binary() -> Optional[str]:
+    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "msedge"):
+        found = shutil.which(name)
+        if found:
+            return found
     candidates = [
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
@@ -38,6 +43,7 @@ def detect_total_pages(browser: str, html_path: Path) -> int:
         browser,
         "--headless",
         "--disable-gpu",
+        *(["--no-sandbox"] if os.name != "nt" else []),
         "--virtual-time-budget=4000",
         "--dump-dom",
         html_path.resolve().as_uri(),
@@ -99,6 +105,7 @@ def main() -> None:
             browser,
             "--headless",
             "--disable-gpu",
+            *(["--no-sandbox"] if os.name != "nt" else []),
             "--hide-scrollbars",
             "--virtual-time-budget=4000",
             f"--window-size={px_w},{px_h}",

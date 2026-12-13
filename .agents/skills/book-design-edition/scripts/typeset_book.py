@@ -1751,7 +1751,14 @@ def generate_tag_markup(spec: Dict[str, Any]) -> Tuple[str, str]:
 # 5. HEADLESS BROWSER PDF COMPILER (CHROME / EDGE)
 # ---------------------------------------------------------------------------
 
+import shutil
+
+
 def find_chromium_binary() -> Optional[str]:
+    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "msedge"):
+        found = shutil.which(name)
+        if found:
+            return found
     candidates = [
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
         r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
@@ -1767,13 +1774,14 @@ def find_chromium_binary() -> Optional[str]:
 def compile_html_to_pdf(html_path: Path, pdf_path: Path) -> None:
     browser = find_chromium_binary()
     if not browser:
-        raise RuntimeError("Neither Google Chrome nor Microsoft Edge was found on this system.")
+        raise RuntimeError("Neither Google Chrome, Chromium, nor Microsoft Edge was found on this system.")
     file_url = html_path.resolve().as_uri()
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
         browser,
         "--headless",
         "--disable-gpu",
+        *(["--no-sandbox"] if os.name != "nt" else []),
         "--no-pdf-header-footer",
         "--virtual-time-budget=4000",
         f"--print-to-pdf={str(pdf_path.resolve())}",
@@ -1786,9 +1794,6 @@ def compile_html_to_pdf(html_path: Path, pdf_path: Path) -> None:
             f"(Note: On Windows, run PDF compilation with BypassSandbox: true). "
             f"Stderr: {res.stderr.strip()}"
         )
-
-
-import shutil
 
 
 def find_latex_binary() -> Optional[str]:
