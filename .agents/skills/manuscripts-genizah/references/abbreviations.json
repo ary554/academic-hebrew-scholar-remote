@@ -1,0 +1,2369 @@
+{
+ "ז\"ל": {
+  "expansions": [
+   "זכרונו לברכה",
+   "זכרונם לברכה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "זצ\"ל": {
+  "expansions": [
+   "זכר צדיק לברכה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "זצוק\"ל": {
+  "expansions": [
+   "זכר צדיק וקדוש לברכה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "זללה\"ה": {
+  "expansions": [
+   "זכרונו לחיי העולם הבא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "נ\"ע": {
+  "expansions": [
+   "נוחו עדן",
+   "נשמתו עדן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ע\"ה": {
+  "expansions": [
+   "עליו השלום",
+   "עליה השלום"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ע\"ש": {
+  "expansions": [
+   "עיין שם",
+   "על שם"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ז\"ע": {
+  "expansions": [
+   "זכותו יגן עלינו"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "זי\"ע": {
+  "expansions": [
+   "זכותו יגן עלינו"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "הי\"ד": {
+  "expansions": [
+   "השם ינקום דמו"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ע\"ב": {
+  "expansions": [
+   "עמוד ב"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ע\"א": {
+  "expansions": [
+   "עמוד א"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "נר\"ו": {
+  "expansions": [
+   "נטריה רחמנא ופרקיה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "יצ\"ו": {
+  "expansions": [
+   "ישמרהו צורו ויחייהו",
+   "ישמרם צורם ויחיים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ש\"צ": {
+  "expansions": [
+   "ישמרהו צורו",
+   "שליח ציבור"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "שליט\"א": {
+  "expansions": [
+   "שיחיה לאורך ימים טובים אמן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "הי\"ו": {
+  "expansions": [
+   "השם יברכהו ויחייהו",
+   "השם ישמרהו ויחייהו"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "נ\"י": {
+  "expansions": [
+   "נרו יאיר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ני\"ו": {
+  "expansions": [
+   "נרו יאיר ויזרח"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ר\"ה": {
+  "expansions": [
+   "רחמה אללה (ערבית-יהודית: ירחמהו האל)",
+   "ראש השנה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ב\"ה": {
+  "expansions": [
+   "ברוך השם",
+   "בעזרת השם",
+   "בית הלל"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "בס\"ד": {
+  "expansions": [
+   "בסייעתא דשמיא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "בעזה\"י": {
+  "expansions": [
+   "בעזרת השם יתברך"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "בעזהי\"ת": {
+  "expansions": [
+   "בעזרת השם יתברך"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "הקב\"ה": {
+  "expansions": [
+   "הקדוש ברוך הוא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ית\"ש": {
+  "expansions": [
+   "יתברך שמו"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "יתב\"ש": {
+  "expansions": [
+   "יתברך שמו"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ב\"ב": {
+  "expansions": [
+   "בני ביתו",
+   "בבא בתרא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "א\"י": {
+  "expansions": [
+   "ארץ ישראל",
+   "אי אפשר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "עיה\"ק": {
+  "expansions": [
+   "עיר הקודש"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "תובב\"א": {
+  "expansions": [
+   "תיבנה ותכונן במהרה בימינו אמן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ק\"ק": {
+  "expansions": [
+   "קהל קדוש"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "halakha"
+ },
+ "כמהר\"ר": {
+  "expansions": [
+   "כבוד מורנו הרב רבי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "מהר\"ר": {
+  "expansions": [
+   "מורנו הרב רבי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "מוהר\"ר": {
+  "expansions": [
+   "מורנו הרב רבי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "כה\"ר": {
+  "expansions": [
+   "כבוד הרב רבי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ה\"ה": {
+  "expansions": [
+   "הוא הדין",
+   "הרי הוא",
+   "הלא הוא (בכותרות: הרב הגדול)"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "הר\"ר": {
+  "expansions": [
+   "הרב רבי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ר'": {
+  "expansions": [
+   "רבי",
+   "רב",
+   "רבינו"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "רבש\"ע": {
+  "expansions": [
+   "ריבונו של עולם"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ש\"ץ": {
+  "expansions": [
+   "שליח ציבור"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "ת\"ח": {
+  "expansions": [
+   "תלמיד חכם",
+   "תלמידי חכמים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "יר\"א": {
+  "expansions": [
+   "ירא שמים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "blessing"
+ },
+ "א\"ר": {
+  "expansions": [
+   "אמר רבי",
+   "אמר רב"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ת\"ר": {
+  "expansions": [
+   "תנו רבנן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ת\"ש": {
+  "expansions": [
+   "תא שמע"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "מ\"ט": {
+  "expansions": [
+   "מאי טעמא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ש\"מ": {
+  "expansions": [
+   "שמע מינה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "מ\"מ": {
+  "expansions": [
+   "מכל מקום",
+   "מה מקום"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ק\"ו": {
+  "expansions": [
+   "קל וחומר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ג\"ש": {
+  "expansions": [
+   "גזירה שווה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "א\"נ": {
+  "expansions": [
+   "אי נמי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "וי\"ל": {
+  "expansions": [
+   "ויש לומר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "י\"ל": {
+  "expansions": [
+   "יש לומר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "וא\"ת": {
+  "expansions": [
+   "ואם תאמר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "א\"ת": {
+  "expansions": [
+   "אם תאמר",
+   "אל תקרי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "א\"כ": {
+  "expansions": [
+   "אם כן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "אא\"כ": {
+  "expansions": [
+   "אלא אם כן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "א\"צ": {
+  "expansions": [
+   "אין צריך"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "צ\"ל": {
+  "expansions": [
+   "צריך לומר",
+   "צריך להיות"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "צ\"ע": {
+  "expansions": [
+   "צריך עיון"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ע\"כ": {
+  "expansions": [
+   "עד כאן",
+   "על כרחך",
+   "על כן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "עכ\"ל": {
+  "expansions": [
+   "עד כאן לשונו"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ע\"פ": {
+  "expansions": [
+   "על פי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ע\"י": {
+  "expansions": [
+   "על ידי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ע\"ד": {
+  "expansions": [
+   "על דרך"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "וק\"ל": {
+  "expansions": [
+   "וקל להבין"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "וכ\"ת": {
+  "expansions": [
+   "וכי תימא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "דכ\"ע": {
+  "expansions": [
+   "דכולי עלמא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "כ\"ע": {
+  "expansions": [
+   "כולי עלמא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ס\"ד": {
+  "expansions": [
+   "סלקא דעתך"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ס\"ל": {
+  "expansions": [
+   "סבירא ליה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "קמ\"ל": {
+  "expansions": [
+   "קא משמע לן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "אע\"ג": {
+  "expansions": [
+   "אף על גב"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "אע\"פ": {
+  "expansions": [
+   "אף על פי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "אעפ\"כ": {
+  "expansions": [
+   "אף על פי כן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ה\"מ": {
+  "expansions": [
+   "הני מילי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ה\"נ": {
+  "expansions": [
+   "הכא נמי",
+   "הכי נמי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "הנ\"מ": {
+  "expansions": [
+   "הני מילי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "מנה\"מ": {
+  "expansions": [
+   "מנא הני מילי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ת\"ק": {
+  "expansions": [
+   "תנא קמא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "רשב\"ג": {
+  "expansions": [
+   "רבן שמעון בן גמליאל"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ריב\"ל": {
+  "expansions": [
+   "רבי יהושע בן לוי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ר\"ל": {
+  "expansions": [
+   "ריש לקיש",
+   "רוצה לומר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ר\"י": {
+  "expansions": [
+   "רבי יהודה",
+   "רבי יוחנן",
+   "רבי יוסי",
+   "רבינו יצחק (בתוספות)"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ר\"ת": {
+  "expansions": [
+   "רבינו תם",
+   "ראשי תיבות"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ר\"מ": {
+  "expansions": [
+   "ראש מתיבתא",
+   "רבי מאיר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "halakha"
+ },
+ "ר\"ש": {
+  "expansions": [
+   "רבי שמעון",
+   "רבי שמשון"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ר\"א": {
+  "expansions": [
+   "רבי אליעזר",
+   "רבי אלעזר",
+   "רבי אבא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ר\"ע": {
+  "expansions": [
+   "רבי עקיבא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "רשב\"י": {
+  "expansions": [
+   "רבי שמעון בר יוחאי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ראב\"ע": {
+  "expansions": [
+   "רבי אברהם אבן עזרא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ד\"ה": {
+  "expansions": [
+   "דיבור המתחיל"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "בד\"ה": {
+  "expansions": [
+   "בדיבור המתחיל"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ד\"א": {
+  "expansions": [
+   "דבר אחר",
+   "דרך ארץ"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ד\"ת": {
+  "expansions": [
+   "דברי תורה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "מד\"ס": {
+  "expansions": [
+   "מדברי סופרים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "מה\"ת": {
+  "expansions": [
+   "מן התורה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ב\"ד": {
+  "expansions": [
+   "בית דין"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "בי\"ד": {
+  "expansions": [
+   "בית דין"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "בה\"מ": {
+  "expansions": [
+   "בית המקדש",
+   "בית המדרש"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ב\"ש": {
+  "expansions": [
+   "בית שמאי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ג\"כ": {
+  "expansions": [
+   "גם כן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "כ\"כ": {
+  "expansions": [
+   "כל כך",
+   "כתב כן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "כ\"ה": {
+  "expansions": [
+   "כן הוא",
+   "כך הוא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "כ\"ש": {
+  "expansions": [
+   "כל שכן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "כש\"כ": {
+  "expansions": [
+   "כל שכן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ל\"ש": {
+  "expansions": [
+   "לא שנא",
+   "לא שנו"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ל\"ק": {
+  "expansions": [
+   "לא קשיא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "לק\"מ": {
+  "expansions": [
+   "לא קשה מידי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "מש\"כ": {
+  "expansions": [
+   "מה שכתב"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "מ\"ש": {
+  "expansions": [
+   "מה שכתב",
+   "מה שאין"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "הנ\"ל": {
+  "expansions": [
+   "הנזכר לעיל"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "כנ\"ל": {
+  "expansions": [
+   "כנזכר לעיל"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ל\"א": {
+  "expansions": [
+   "לישנא אחרינא",
+   "לשון אחר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "נ\"א": {
+  "expansions": [
+   "נוסח אחר",
+   "נוסחא אחרת"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ס\"א": {
+  "expansions": [
+   "ספרים אחרים",
+   "ספר אחר",
+   "סטרא אחרא (בקבלה)"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "נ\"ב": {
+  "expansions": [
+   "נכתב בצידו (הערת שוליים)"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "עיי\"ש": {
+  "expansions": [
+   "עיין שם"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ע\"ע": {
+  "expansions": [
+   "עיין עוד",
+   "עיין ערך"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ת\"ל": {
+  "expansions": [
+   "תלמוד לומר",
+   "תודה לאל"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ח\"ו": {
+  "expansions": [
+   "חס ושלום",
+   "חס וחלילה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ח\"ש": {
+  "expansions": [
+   "חרש שוטה (וקטן)"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "חש\"ו": {
+  "expansions": [
+   "חרש שוטה וקטן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ש\"ס": {
+  "expansions": [
+   "שישה סדרים (התלמוד)"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "תנ\"ך": {
+  "expansions": [
+   "תורה נביאים כתובים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "חז\"ל": {
+  "expansions": [
+   "חכמינו זכרונם לברכה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "רז\"ל": {
+  "expansions": [
+   "רבותינו זכרונם לברכה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "תו\"מ": {
+  "expansions": [
+   "תורה ומצוות"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "שו\"ת": {
+  "expansions": [
+   "שאלות ותשובות"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "שו\"ע": {
+  "expansions": [
+   "שולחן ערוך"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "או\"ח": {
+  "expansions": [
+   "אורח חיים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "יו\"ד": {
+  "expansions": [
+   "יורה דעה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "אה\"ע": {
+  "expansions": [
+   "אבן העזר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "אבהע\"ז": {
+  "expansions": [
+   "אבן העזר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "חו\"מ": {
+  "expansions": [
+   "חושן משפט"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "סמ\"ג": {
+  "expansions": [
+   "ספר מצוות גדול"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "סמ\"ק": {
+  "expansions": [
+   "ספר מצוות קטן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ב\"י": {
+  "expansions": [
+   "בית יוסף"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "רמב\"ם": {
+  "expansions": [
+   "רבי משה בן מימון"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "רמב\"ן": {
+  "expansions": [
+   "רבי משה בן נחמן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "רש\"י": {
+  "expansions": [
+   "רבי שלמה יצחקי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "רשב\"ם": {
+  "expansions": [
+   "רבי שמואל בן מאיר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "רשב\"א": {
+  "expansions": [
+   "רבי שלמה בן אדרת"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ריטב\"א": {
+  "expansions": [
+   "רבי יום טוב בן אברהם (אשבילי)"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "רא\"ש": {
+  "expansions": [
+   "רבינו אשר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "רי\"ף": {
+  "expansions": [
+   "רבי יצחק אלפסי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ר\"ן": {
+  "expansions": [
+   "רבינו נסים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "רד\"ק": {
+  "expansions": [
+   "רבי דוד קמחי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "רלב\"ג": {
+  "expansions": [
+   "רבי לוי בן גרשום"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ראב\"ד": {
+  "expansions": [
+   "רבי אברהם בן דוד"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "רס\"ג": {
+  "expansions": [
+   "רב סעדיה גאון"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ר\"ח": {
+  "expansions": [
+   "ראש חודש",
+   "רבינו חננאל"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "ר\"נ": {
+  "expansions": [
+   "רב נחמן",
+   "רבינו נסים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "הל'": {
+  "expansions": [
+   "הלכות",
+   "הלכה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "סי'": {
+  "expansions": [
+   "סימן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "סעי'": {
+  "expansions": [
+   "סעיף"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ס\"ק": {
+  "expansions": [
+   "סעיף קטן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "פ\"ק": {
+  "expansions": [
+   "פה קהילה",
+   "פרק קמא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "פ'": {
+  "expansions": [
+   "פרק",
+   "פרשת"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "עמ'": {
+  "expansions": [
+   "עמוד"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ע\"ז": {
+  "expansions": [
+   "עבודה זרה",
+   "על זה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ב\"ק": {
+  "expansions": [
+   "בבא קמא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ב\"מ": {
+  "expansions": [
+   "בבא מציעא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ר\"פ": {
+  "expansions": [
+   "ריש פרק",
+   "רב פפא"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ס\"פ": {
+  "expansions": [
+   "סוף פרק"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "יוה\"כ": {
+  "expansions": [
+   "יום הכיפורים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "יו\"ט": {
+  "expansions": [
+   "יום טוב"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "שה\"ש": {
+  "expansions": [
+   "שיר השירים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ב\"ר": {
+  "expansions": [
+   "בן רבי",
+   "בראשית רבה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ויק\"ר": {
+  "expansions": [
+   "ויקרא רבה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ספה\"ק": {
+  "expansions": [
+   "ספרים הקדושים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "פרד\"ס": {
+  "expansions": [
+   "פשט רמז דרש סוד"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ק\"ש": {
+  "expansions": [
+   "קריאת שמע"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ברה\"מ": {
+  "expansions": [
+   "ברכת המזון"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "בהמ\"ז": {
+  "expansions": [
+   "ברכת המזון"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ש\"ע": {
+  "expansions": [
+   "שמונה עשרה",
+   "שולחן ערוך"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "י\"ח": {
+  "expansions": [
+   "ידי חובה",
+   "שמונה עשרה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ה'": {
+  "expansions": [
+   "השם (שם ה')"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ד'": {
+  "expansions": [
+   "השם (כינוי לשם ה')",
+   "ארבע"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "אד\"ש": {
+  "expansions": [
+   "אדוני שאלתי (בפתיחת שאלה)"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "וכו'": {
+  "expansions": [
+   "וכולי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "וגו'": {
+  "expansions": [
+   "וגומר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "כו'": {
+  "expansions": [
+   "כולי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "גו'": {
+  "expansions": [
+   "גומר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "וכדו'": {
+  "expansions": [
+   "וכדומה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ועי'": {
+  "expansions": [
+   "ועיין"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "עי'": {
+  "expansions": [
+   "עיין"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "לפ\"ק": {
+  "expansions": [
+   "לפרט קטן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "לפ\"ג": {
+  "expansions": [
+   "לפרט גדול"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "לב\"ע": {
+  "expansions": [
+   "לבריאת עולם"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ליצ'": {
+  "expansions": [
+   "ליצירה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "לשט'": {
+  "expansions": [
+   "לשטרות"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "א\"ה": {
+  "expansions": [
+   "אמר המעתיק",
+   "אמר המחבר",
+   "אבן העזר",
+   "אשתו הצנועה (בכתובות)"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "אמ\"ה": {
+  "expansions": [
+   "אלקינו מלך העולם",
+   "אמר המעתיק"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "ס\"ט": {
+  "expansions": [
+   "סופו טוב (בחתימת שמות ספרדיים)"
+  ],
+  "traditions": [
+   "sephardi",
+   "oriental"
+  ],
+  "domain": "blessing"
+ },
+ "ת\"ו": {
+  "expansions": [
+   "תם ונשלם"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "תושלב\"ע": {
+  "expansions": [
+   "תם ונשלם שבח לאל בורא עולם"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ע\"מ": {
+  "expansions": [
+   "על מנת",
+   "עד מקום"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "ב\"נ": {
+  "expansions": [
+   "בלי נדר",
+   "בן נח"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "בר\"מ": {
+  "expansions": [
+   "בר מצוה (או: בן רבי משה) [לפי הקשר]"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "לכ\"ת": {
+  "expansions": [
+   "לכבוד תורתו",
+   "לכבוד תורתך"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "כ\"ת": {
+  "expansions": [
+   "כבוד תורתו",
+   "כבוד תורתך"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "מע\"כ": {
+  "expansions": [
+   "מעלת כבוד"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "כב'": {
+  "expansions": [
+   "כבוד"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "הרה\"ג": {
+  "expansions": [
+   "הרב הגאון"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "הגה\"צ": {
+  "expansions": [
+   "הגאון הצדיק"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "אי\"ה": {
+  "expansions": [
+   "אם ירצה השם"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "בל\"נ": {
+  "expansions": [
+   "בלי נדר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "יע\"א": {
+  "expansions": [
+   "יגן עליה אלקים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "יכ\"א": {
+  "expansions": [
+   "יכוננה עליון אמן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "אכי\"ר": {
+  "expansions": [
+   "אמן כן יהי רצון"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "יום ג'": {
+  "expansions": [
+   "יום שלישי"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "ש\"ק": {
+  "expansions": [
+   "שבת קודש"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "מוצש\"ק": {
+  "expansions": [
+   "מוצאי שבת קודש"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "עש\"ק": {
+  "expansions": [
+   "ערב שבת קודש"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "ער\"ח": {
+  "expansions": [
+   "ערב ראש חודש"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "פ\"ק\"ק": {
+  "expansions": [
+   "פה קהל קדוש"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "ת.נ.צ.ב.ה": {
+  "expansions": [
+   "תהא נשמתו צרורה בצרור החיים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "תנצב\"ה": {
+  "expansions": [
+   "תהא נשמתו צרורה בצרור החיים"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "פ\"נ": {
+  "expansions": [
+   "פה נקבר",
+   "פה נטמן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "פ\"ט": {
+  "expansions": [
+   "פה טמון"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "הח\"מ": {
+  "expansions": [
+   "החתום מטה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "הק'": {
+  "expansions": [
+   "הקטן",
+   "הקדוש"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "דושה\"ט": {
+  "expansions": [
+   "דורש שלומו הטוב"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "דש\"ת": {
+  "expansions": [
+   "דורש שלום תורתו"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "כ\"ד": {
+  "expansions": [
+   "כה דברי",
+   "כל דהו"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "כד\"ק": {
+  "expansions": [
+   "כה דברי הקטן"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "letters"
+ },
+ "י\"ר": {
+  "expansions": [
+   "יהי רצון"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "יה\"ר": {
+  "expansions": [
+   "יהי רצון"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "בא\"י": {
+  "expansions": [
+   "ברוך אתה ה'"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "אמה\"ע": {
+  "expansions": [
+   "אלקינו מלך העולם"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "אקב\"ו": {
+  "expansions": [
+   "אשר קדשנו במצוותיו וצונו"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "יוצ'": {
+  "expansions": [
+   "יוצר (פיוט)"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "קרו'": {
+  "expansions": [
+   "קרובה (פיוט)"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "סל'": {
+  "expansions": [
+   "סליחה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "פז'": {
+  "expansions": [
+   "פזמון"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "קה\"ת": {
+  "expansions": [
+   "קריאת התורה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "ס\"ת": {
+  "expansions": [
+   "ספר תורה",
+   "סוף תיבה"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "תפ'": {
+  "expansions": [
+   "תפילה",
+   "תפילין"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "liturgy"
+ },
+ "מהרי\"ל": {
+  "expansions": [
+   "מורנו הרב רבי יעקב (מולין) הלוי"
+  ],
+  "traditions": [
+   "ashkenazi"
+  ],
+  "domain": "halakha"
+ },
+ "מהר\"ם": {
+  "expansions": [
+   "מורנו הרב רבי מאיר (מרוטנבורג)"
+  ],
+  "traditions": [
+   "ashkenazi"
+  ],
+  "domain": "halakha"
+ },
+ "ראבי\"ה": {
+  "expansions": [
+   "רבי אליעזר בן יואל הלוי"
+  ],
+  "traditions": [
+   "ashkenazi"
+  ],
+  "domain": "halakha"
+ },
+ "או\"ז": {
+  "expansions": [
+   "אור זרוע"
+  ],
+  "traditions": [
+   "ashkenazi"
+  ],
+  "domain": "halakha"
+ },
+ "ש\"ך": {
+  "expansions": [
+   "שפתי כהן"
+  ],
+  "traditions": [
+   "ashkenazi"
+  ],
+  "domain": "halakha"
+ },
+ "ט\"ז": {
+  "expansions": [
+   "טורי זהב"
+  ],
+  "traditions": [
+   "ashkenazi"
+  ],
+  "domain": "halakha"
+ },
+ "מג\"א": {
+  "expansions": [
+   "מגן אברהם"
+  ],
+  "traditions": [
+   "ashkenazi"
+  ],
+  "domain": "halakha"
+ },
+ "משנ\"ב": {
+  "expansions": [
+   "משנה ברורה"
+  ],
+  "traditions": [
+   "ashkenazi"
+  ],
+  "domain": "halakha"
+ },
+ "רמ\"א": {
+  "expansions": [
+   "רבי משה איסרליש"
+  ],
+  "traditions": [
+   "ashkenazi"
+  ],
+  "domain": "halakha"
+ },
+ "ב\"ח": {
+  "expansions": [
+   "בית חדש"
+  ],
+  "traditions": [
+   "ashkenazi"
+  ],
+  "domain": "halakha"
+ },
+ "מהרש\"א": {
+  "expansions": [
+   "מורנו הרב רבי שמואל אליעזר (אידלס)"
+  ],
+  "traditions": [
+   "ashkenazi"
+  ],
+  "domain": "halakha"
+ },
+ "מהרש\"ל": {
+  "expansions": [
+   "מורנו הרב רבי שלמה לוריא"
+  ],
+  "traditions": [
+   "ashkenazi"
+  ],
+  "domain": "halakha"
+ },
+ "אב\"ד": {
+  "expansions": [
+   "אב בית דין"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "halakha"
+ },
+ "ט\"ס": {
+  "expansions": [
+   "טעות סופר"
+  ],
+  "traditions": [
+   "all"
+  ],
+  "domain": "talmud"
+ },
+ "חיד\"א": {
+  "expansions": [
+   "חיים יוסף דוד אזולאי"
+  ],
+  "traditions": [
+   "sephardi",
+   "oriental"
+  ],
+  "domain": "talmud"
+ }
+}
