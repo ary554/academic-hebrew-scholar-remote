@@ -71,6 +71,21 @@ description: >-
 ### ב. תקן בין-לאומי באנגלית (*Chicago Notes & Bibliography* / *SBL Handbook of Style*)
 - שמור על קיצורי *SBL* תקניים לכתבי עת וסדרות (*JQR, HTR, HUCA, JSJ, Tarbiz, Zion*) ותעתיק שמות ספרים עבריים לפי תקן SBL / ספריית הקונגרס.
 
+### ג. מנהל ביבליוגרפיה והצלבת קיצורים אוטומטית (`bibliography_manager.py`)
+לניהול מאגר ביבליוגרפי מחולק ל-4 חטיבות (כתבי יד → מקורות ראשוניים → מחקרים בעברית → מחקרים בלועזית), ייצוא לתרביץ/Chicago/SBL/BibTeX/`book-json`, והצלבה אוטומטית מול קיצורי ההערות בטיוטה (איתור פריטים יתומים והפניות חסרות):
+
+```bash
+python3 "<SKILL_DIR>/scripts/bibliography_manager.py" init-sample --output bib.json
+python3 "<SKILL_DIR>/scripts/bibliography_manager.py" format --bib bib.json --style tarbiz|chicago|sbl|bibtex|book-json
+python3 "<SKILL_DIR>/scripts/bibliography_manager.py" audit --bib bib.json --draft "<BOOK.json|DRAFT.md>"
+```
+
+---
+
+## 4. מדריכי מתודולוגיה ייחודיים במדעי היהדות (`references/`)
+- **תולדות ההלכה, ספרות השו"ת ושכבות לשון:** קרא את [halakha-and-responsa-methodology.md](./references/halakha-and-responsa-methodology.md).
+- **מחשבת ישראל, פילוסופיה ימי-ביניימית, השוואת תרגומים וקבלה:** קרא את [jewish-thought-and-kabbalah-methodology.md](./references/jewish-thought-and-kabbalah-methodology.md).
+
 ---
 
 ## חיפוש מקורות מקוונים מהיר מהטרמינל (`search_sources.py`)

@@ -69,7 +69,13 @@ description: >-
 
 - **סגנון אקדמי מכובד וחד:** ביקר את הטענה והמתודולוגיה (*ad rem*), לעולם לא את אישיות החוקר (*ad hominem*). הימנע מתארים ריקים ("מופלא", "חלש") ללא הנמקה פילולוגית או היסטורית.
 - **אפס המצאות:** לעולם אל תציין מספרי עמודים, ציטוטים או שגיאות כביכול שלא בדקת בפועל בטקסט שסופק.
-- **מסלול ה' — בקרת אימות מראי מקום וביבליוגרפיה:** הרץ תחילה את [extract_citations.py](./scripts/extract_citations.py) לחילוץ אוטומטי של כל המקורות, סימוני המדף והפריטים הביבליוגרפיים מהטיוטה, והעבר את הפלט לסוכן המשנה `source-citation-auditor` לאימות מלא:
-  ```powershell
-  python "C:\Users\mgold\.gemini\config\plugins\academic-hebrew-scholar\skills\academic-review\scripts\extract_citations.py" --input "<DRAFT.md>"
-  ```
+- **מסלול ה' — בקרת אימות מראי מקום וביבליוגרפיה («חומת אש»):**
+  1. חלץ את כל מראי המקום באמצעות [extract_citations.py](./scripts/extract_citations.py):
+     ```bash
+     python3 "<SKILL_DIR>/scripts/extract_citations.py" --input "<DRAFT.md>"
+     ```
+  2. **אמת אוטומטית את מראי המקום והציטוטים מול ספריא** באמצעות [verify_citations.py](./scripts/verify_citations.py) (תומך גם ב-`book.json` וגם ב-`.md`, ומתריע על דפים/פרקים שלא קיימים או חריגות בנוסח הציטוט):
+     ```bash
+     python3 "<SKILL_DIR>/scripts/verify_citations.py" --input "<BOOK.json|DRAFT.md>" --output "<REPORT.md>"
+     ```
+  3. העבר ממצאים מסומנים (`❌`/`⚠️`/`🔎`) לסוכן המשנה `source-citation-auditor` לבדיקה פילולוגית משלימה.

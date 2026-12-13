@@ -710,6 +710,29 @@ def generate_html_book(spec: Dict[str, Any]) -> str:
                 + f'<table class="booktabs"><thead><tr>{th_html}</tr></thead><tbody>{tr_html}</tbody></table></div>'
             )
 
+        for syn in ch.get("synoptic_tables", []):
+            caption = syn.get("caption", "")
+            cols = syn.get("columns", [])
+            srows = syn.get("rows", [])
+            has_lbl = any(isinstance(r, dict) and r.get("label") for r in srows)
+            th_cells = (["<th class=\"syn-lbl-col\"></th>"] if has_lbl else []) + [
+                f"<th>{render_inline_html(c)}</th>" for c in cols
+            ]
+            body_rows_html = []
+            for r in srows:
+                rlbl = r.get("label", "") if isinstance(r, dict) else ""
+                rcells = r.get("cells", []) if isinstance(r, dict) else list(r)
+                tds = ([f'<td class="syn-row-lbl">{html.escape(rlbl)}</td>'] if has_lbl else []) + [
+                    f"<td>{render_inline_html(c)}</td>" for c in rcells
+                ]
+                body_rows_html.append("<tr>" + "".join(tds) + "</tr>")
+            staging_blocks.append(
+                f'<div class="booktabs-wrap synoptic-wrap" data-chap-key="{ckey}">'
+                + (f'<div class="tbl-caption">{html.escape(caption)}</div>' if caption else "")
+                + f'<table class="synoptic-table"><thead><tr>{"".join(th_cells)}</tr></thead>'
+                + f'<tbody>{"".join(body_rows_html)}</tbody></table></div>'
+            )
+
     def _append_html_index(
         kind: str,
         toc_id: str,
@@ -981,6 +1004,34 @@ def generate_html_book(spec: Dict[str, Any]) -> str:
   .lang-ar {{ font-family: "{arabic_font}", "Scheherazade New", "Noto Naskh Arabic", serif; font-size: 11.8pt; line-height: 1.56; }}
   .qafih-unit-num {{ font-weight: bold; font-size: 9.2pt; color: #333; }}
 
+  /* Synoptic Tables (2-4 Parallel Witnesses/Sources) */
+  .synoptic-wrap {{ margin: 3.5mm 0 4.5mm; }}
+  .synoptic-table {{
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 9.4pt;
+    line-height: 1.38;
+  }}
+  .synoptic-table th {{
+    border-top: 1.2pt solid #111;
+    border-bottom: 0.8pt solid #222;
+    padding: 2mm 2.2mm;
+    text-align: center;
+    font-weight: bold;
+    background: #f7f6f2;
+  }}
+  .synoptic-table td {{
+    border-bottom: 0.35pt solid #bbb;
+    border-left: 0.4pt solid #ccc;
+    padding: 2mm 2.4mm;
+    vertical-align: top;
+    text-align: justify;
+  }}
+  .synoptic-table td:last-child {{ border-left: none; }}
+  .synoptic-table .syn-lbl-col {{ width: 9mm; }}
+  .synoptic-table .syn-row-lbl {{ font-weight: bold; text-align: center; background: #faf9f6; width: 9mm; }}
+
   /* Tzurat HaDaf */
   .tzurat-block {{ margin-bottom: 4mm; border-bottom: 0.35pt dotted #aaa; padding-bottom: 2.5mm; }}
   .tzurat-panim {{ font-size: 12.2pt; line-height: 1.48; margin-bottom: 2mm; }}
@@ -1203,6 +1254,42 @@ def generate_docx_book(spec: Dict[str, Any], out_path: Path) -> None:
                 body_parts.append(make_p(runs_from_markup(prefix + it.get("text", ""), cfns, capps, size_hp=22)))
                 if it.get("rashi"):
                     body_parts.append(make_p(runs_from_markup("**פירוש:** " + it["rashi"], cfns, capps, font_override=spec.get("rashi_font", "Noto Rashi Hebrew"), size_hp=19)))
+
+        for syn in ch.get("synoptic_tables", []):
+            if syn.get("caption"):
+                body_parts.append(make_p(runs_from_markup(f"**{syn['caption']}**", {}, {}, size_hp=20), jc="center", space_after=80))
+            cols = syn.get("columns", [])
+            srows = syn.get("rows", [])
+            if cols:
+                col_w = max(1600, int(9000 / max(1, len(cols))))
+                syn_rows_xml: List[str] = []
+                hdr_tcs = "".join(
+                    f'<w:tc><w:tcPr><w:tcW w:w="{col_w}" w:type="dxa"/><w:shd w:val="clear" w:fill="F2F1EC"/></w:tcPr>'
+                    f'{make_p(runs_from_markup(f"**{c}**", {}, {}, size_hp=19), jc="center", space_after=40)}</w:tc>'
+                    for c in cols
+                )
+                syn_rows_xml.append(f"<w:tr>{hdr_tcs}</w:tr>")
+                for r in srows:
+                    rcells = r.get("cells", []) if isinstance(r, dict) else list(r)
+                    rlbl = (f"**{r['label']}** " if isinstance(r, dict) and r.get("label") else "")
+                    row_tcs = "".join(
+                        f'<w:tc><w:tcPr><w:tcW w:w="{col_w}" w:type="dxa"/></w:tcPr>'
+                        f'{make_p(runs_from_markup((rlbl if ci == 0 else "") + str(cell), cfns, capps, size_hp=19), space_after=40)}</w:tc>'
+                        for ci, cell in enumerate(rcells)
+                    )
+                    syn_rows_xml.append(f"<w:tr>{row_tcs}</w:tr>")
+                body_parts.append(
+                    '<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="9000" w:type="dxa"/>'
+                    '<w:tblBorders>'
+                    '<w:top w:val="single" w:sz="8" w:space="0" w:color="222222"/>'
+                    '<w:bottom w:val="single" w:sz="8" w:space="0" w:color="222222"/>'
+                    '<w:insideH w:val="single" w:sz="4" w:space="0" w:color="CCCCCC"/>'
+                    '<w:insideV w:val="single" w:sz="4" w:space="0" w:color="CCCCCC"/>'
+                    '<w:left w:val="none"/><w:right w:val="none"/>'
+                    '</w:tblBorders></w:tblPr>'
+                    + "".join(syn_rows_xml)
+                    + "</w:tbl>"
+                )
 
     if spec.get("source_index"):
         body_parts.append(make_p(runs_from_markup("**מפתח המקורות והמקבילות**", {}, {}, size_hp=30), jc="center", page_break=True))
@@ -1607,6 +1694,33 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
             if is_chiddushim:
                 lines.append(r"\end{multicols}")
 
+        for syn in ch.get("synoptic_tables", []):
+            cols = syn.get("columns", [])
+            srows = syn.get("rows", [])
+            if not cols:
+                continue
+            ncols = len(cols)
+            col_frac = round(0.92 / max(1, ncols), 3)
+            col_spec = "|".join([rf"p{{{col_frac}\textwidth}}"] * ncols)
+            lines.append(r"\begin{table}[htbp]\centering\small")
+            if syn.get("caption"):
+                lines.append(rf"\caption*{{{_tex_esc(syn['caption'])}}}")
+            lines.append(rf"\begin{{tabular}}{{{col_spec}}}")
+            lines.append(r"\toprule")
+            lines.append(" & ".join(rf"\textbf{{{_tex_esc(c)}}}" for c in cols) + r" \\")
+            lines.append(r"\midrule")
+            for r in srows:
+                rcells = r.get("cells", []) if isinstance(r, dict) else list(r)
+                rlbl = (rf"\textbf{{{_tex_esc(r['label'])}}} " if isinstance(r, dict) and r.get("label") else "")
+                tex_cells = [
+                    (rlbl if ci == 0 else "") + tex_inline(str(c), cfns, capps)
+                    for ci, c in enumerate(rcells)
+                ]
+                lines.append(" & ".join(tex_cells) + r" \\ \hline")
+            lines.append(r"\bottomrule")
+            lines.append(r"\end{tabular}")
+            lines.append(r"\end{table}")
+
     # --- BACK MATTER ---
     lines.append(r"\backmatter")
 
@@ -1778,6 +1892,22 @@ def generate_typst_book(spec: Dict[str, Any]) -> str:
             for it in items:
                 lbl = f"*{_typst_esc(it['label'])}* " if it.get("label") else ""
                 lines.append(lbl + typ_inline(it.get("text", ""), cfns, capps) + "\n")
+
+        for syn in ch.get("synoptic_tables", []):
+            cols = syn.get("columns", [])
+            srows = syn.get("rows", [])
+            if not cols:
+                continue
+            if syn.get("caption"):
+                lines.append(f"*{_typst_esc(syn['caption'])}*\n")
+            col_spec = ", ".join(["1fr"] * len(cols))
+            lines.append(f"#table(columns: ({col_spec}), inset: 5pt, stroke: 0.4pt + luma(180),")
+            lines.append("  " + ", ".join(f"[*{_typst_esc(c)}*]" for c in cols) + ",")
+            for r in srows:
+                rcells = r.get("cells", []) if isinstance(r, dict) else list(r)
+                rlbl = (f"*{_typst_esc(r['label'])}* " if isinstance(r, dict) and r.get("label") else "")
+                lines.append("  " + ", ".join(f"[{rlbl if ci == 0 else ''}{typ_inline(str(c), cfns, capps)}]" for ci, c in enumerate(rcells)) + ",")
+            lines.append(")\n")
 
     src_index = spec.get("source_index")
     if src_index:
@@ -1964,6 +2094,139 @@ def compile_typst_to_pdf(typ_path: Path, pdf_path: Path) -> None:
         raise RuntimeError(f"Typst compilation failed:\n{res.stderr}\n{res.stdout}")
 
 
+def generate_tei_xml(spec: Dict[str, Any]) -> str:
+    """Generates a valid TEI-XML (P5) critical/scholarly edition for Digital Humanities repositories."""
+    import xml.sax.saxutils as sax
+
+    def esc(s: str) -> str:
+        return sax.escape(str(s or ""))
+
+    def tei_inline(text: str, fns: Dict[str, str], apps: Dict[str, str]) -> str:
+        out = esc(text)
+        out = re.sub(r"\*\*(.+?)\*\*", r'<hi rend="bold">\1</hi>', out)
+        out = re.sub(r"\*(.+?)\*", r'<hi rend="italic">\1</hi>', out)
+
+        def _repl_fn(m: re.Match) -> str:
+            fid = m.group(1)
+            body = esc(strip_idx_markers(fns.get(fid, "")))
+            return f'<note type="footnote" n="{esc(fid)}">{body}</note>'
+
+        def _repl_app(m: re.Match) -> str:
+            aid = m.group(1)
+            body = esc(strip_idx_markers(apps.get(aid, "")))
+            return f'<app n="{esc(aid)}"><note type="apparatus">{body}</note></app>'
+
+        def _repl_idx(m: re.Match) -> str:
+            kind, term = m.group(1), m.group(2).strip()
+            return f'<index indexName="{esc(kind)}"><term>{esc(term)}</term></index>'
+
+        out = re.sub(r"\{\{fn:([^}]+)\}\}", _repl_fn, out)
+        out = re.sub(r"\{\{app:([^}]+)\}\}", _repl_app, out)
+        out = re.sub(r"\{\{(idx|src|person|place|ms):([^}]+)\}\}", _repl_idx, out)
+        return out
+
+    title = esc(spec.get("title", "מהדורה מדעית"))
+    subtitle = esc(spec.get("subtitle", ""))
+    author = esc(spec.get("author", ""))
+    edition = esc(spec.get("edition_line", ""))
+
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<TEI xmlns="http://www.tei-c.org/ns/1.0" xml:lang="he">',
+        "  <teiHeader>",
+        "    <fileDesc>",
+        "      <titleStmt>",
+        f"        <title>{title}</title>",
+    ]
+    if subtitle:
+        lines.append(f'        <title type="sub">{subtitle}</title>')
+    if author:
+        lines.append(f"        <author>{author}</author>")
+    lines.extend([
+        "      </titleStmt>",
+        "      <publicationStmt>",
+        f"        <p>{edition or 'Academic Hebrew Scholar TEI-P5 Export'}</p>",
+        "      </publicationStmt>",
+        "      <sourceDesc>",
+        "        <p>Encoded automatically by academic-hebrew-scholar typeset_book.py (TEI P5).</p>",
+        "      </sourceDesc>",
+        "    </fileDesc>",
+        "  </teiHeader>",
+        "  <text>",
+    ])
+
+    intro = spec.get("introduction")
+    if intro:
+        ifns = intro.get("footnotes", {})
+        iapps = intro.get("apparatus", {})
+        lines.append("    <front>")
+        lines.append('      <div type="introduction">')
+        lines.append(f"        <head>{esc(intro.get('title', 'מבוא'))}</head>")
+        for p in intro.get("paragraphs", []):
+            lines.append(f"        <p>{tei_inline(p, ifns, iapps)}</p>")
+        lines.append("      </div>")
+        lines.append("    </front>")
+
+    lines.append("    <body>")
+    for idx, ch in enumerate(spec.get("chapters", []), start=1):
+        cfns = ch.get("footnotes", {})
+        capps = ch.get("apparatus", {})
+        lines.append(f'      <div type="chapter" n="{idx}">')
+        lines.append(f"        <head>{esc(ch.get('title', f'פרק {idx}'))}</head>")
+        for ip in ch.get("intro_paragraphs", []):
+            lines.append(f'        <p rend="intro">{tei_inline(ip, cfns, capps)}</p>')
+        if ch.get("parallel_units"):
+            for ui, unit in enumerate(ch.get("parallel_units", []), start=1):
+                ulbl = esc(unit.get("label", str(ui)))
+                lines.append(f'        <div type="parallel-unit" n="{ulbl}">')
+                lines.append(f'          <ab type="source">{tei_inline(unit.get("source", ""), cfns, capps)}</ab>')
+                lines.append(f'          <ab type="translation">{tei_inline(unit.get("translation", ""), cfns, capps)}</ab>')
+                lines.append("        </div>")
+        else:
+            items = ch.get("sections") or [{"text": p} for p in ch.get("paragraphs", [])]
+            for it in items:
+                if it.get("subheading"):
+                    lines.append(f'        <head type="sub">{esc(it["subheading"])}</head>')
+                n_attr = f' n="{esc(it["label"])}"' if it.get("label") else ""
+                lines.append(f"        <p{n_attr}>{tei_inline(it.get('text', ''), cfns, capps)}</p>")
+                if it.get("rashi"):
+                    lines.append(f'        <note type="commentary">{tei_inline(it["rashi"], cfns, capps)}</note>')
+        for syn in ch.get("synoptic_tables", []):
+            lines.append('        <table type="synoptic">')
+            if syn.get("caption"):
+                lines.append(f"          <head>{esc(syn['caption'])}</head>")
+            if syn.get("columns"):
+                lines.append('          <row role="label">' + "".join(f"<cell>{esc(c)}</cell>" for c in syn["columns"]) + "</row>")
+            for r in syn.get("rows", []):
+                rcells = r.get("cells", []) if isinstance(r, dict) else list(r)
+                n_attr = f' n="{esc(r["label"])}"' if isinstance(r, dict) and r.get("label") else ""
+                lines.append(f"          <row{n_attr}>" + "".join(f"<cell>{tei_inline(str(c), cfns, capps)}</cell>" for c in rcells) + "</row>")
+            lines.append("        </table>")
+        lines.append("      </div>")
+    lines.append("    </body>")
+
+    bib = spec.get("bibliography")
+    if bib:
+        lines.append("    <back>")
+        lines.append('      <div type="bibliography"><head>ביבליוגרפיה</head>')
+        if isinstance(bib, dict):
+            for sec_name, entries in bib.items():
+                lines.append(f"        <listBibl><head>{esc(sec_name)}</head>")
+                for e in entries:
+                    lines.append(f"          <bibl>{esc(strip_idx_markers(e))}</bibl>")
+                lines.append("        </listBibl>")
+        elif isinstance(bib, list):
+            lines.append("        <listBibl>")
+            for e in bib:
+                lines.append(f"          <bibl>{esc(strip_idx_markers(e))}</bibl>")
+            lines.append("        </listBibl>")
+        lines.append("      </div>")
+        lines.append("    </back>")
+
+    lines.extend(["  </text>", "</TEI>"])
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Multi-Engine Academic & Torani Book Typesetter (LaTeX / Typst / HTML / DOCX / Tag)")
     parser.add_argument("--spec", required=True, help="Path to UTF-8 JSON book specification.")
@@ -1979,6 +2242,7 @@ def main() -> None:
     parser.add_argument("--tex", help="Output path for publication-grade XeLaTeX/LuaLaTeX .tex source.")
     parser.add_argument("--typst", help="Output path for Typst .typ source.")
     parser.add_argument("--tag-prefix", help="Output prefix for Tag (תג) markup files.")
+    parser.add_argument("--tei", help="Output path for Digital Humanities TEI-XML (P5) critical edition.")
     args = parser.parse_args()
 
     spec = json.loads(Path(args.spec).read_text(encoding="utf-8-sig"))
@@ -2024,6 +2288,12 @@ def main() -> None:
         p_main.write_text(main_txt, encoding="utf-8")
         p_notes.write_text(notes_txt, encoding="utf-8")
         print(f"Generated Tag (תג) files: {p_main} , {p_notes}")
+
+    if args.tei:
+        tei_path = Path(args.tei)
+        tei_path.parent.mkdir(parents=True, exist_ok=True)
+        tei_path.write_text(generate_tei_xml(spec), encoding="utf-8")
+        print(f"Generated TEI-XML (P5): {tei_path}")
 
     if args.pdf:
         pdf_path = Path(args.pdf)

@@ -62,14 +62,21 @@ python "C:\Users\mgold\.gemini\config\plugins\academic-hebrew-scholar\skills\man
 
 > **כלל ברזל של יושרה מחקרית:** לעולם אל "תשלים מהזיכרון" שורה מטושטשת על פי נוסח הדפוס בלי לבדוק אות-אחר-אות מה כתוב **בפועל** בתמונה. כל אות או מילה לא-ודאית תסומן `[?]` או `[...]` בשקיפות מלאה.
 
-### שלב 6: השוואת עדי נוסח וטיוטת סטמה (`collate_witnesses.py`)
-לכמה עדי נוסח, הרץ את [collate_witnesses.py](./scripts/collate_witnesses.py) (תומך ב-`--ignore-orthography` לסינון מלא/חסר ו-`--stemma` לטיוטת קיבוץ משפחות; ראה גם כישור `textual-criticism-and-sources`):
+### שלב 6: השוואת עדי נוסח, אפארט אוטומטי וטיוטת סטמה (`collate_witnesses.py`)
+לכמה עדי נוסח, הרץ את [collate_witnesses.py](./scripts/collate_witnesses.py) (תומך ב-`--ignore-orthography` לסינון מלא/חסר, `--stemma` לטיוטת קיבוץ משפחות, `--apparatus-style negative|positive`, וייצוא ישיר ל-`--format book-json` להזרקה ל-`typeset_book.py` או `--format tei` ל-TEI-XML P5):
 
-```powershell
-python "C:\Users\mgold\.gemini\config\plugins\academic-hebrew-scholar\skills\manuscripts-genizah\scripts\collate_witnesses.py" --input "<SCRATCH_DIR>\witnesses.json" --ignore-orthography --stemma --output "<SCRATCH_DIR>\apparatus.md"
+```bash
+python3 "<SKILL_DIR>/scripts/collate_witnesses.py" --input "<WITNESSES.json>" --ignore-orthography --stemma --output "<APPARATUS.md>"
+python3 "<SKILL_DIR>/scripts/collate_witnesses.py" --input "<WITNESSES.json>" --ignore-orthography --apparatus-style positive --format book-json --output "<SECTION_APP.json>"
 ```
 
 ---
 
-## 2. חיפוש במאגרים הבין-לאומיים
-קרא את [databases-and-shelfmarks.md](./references/databases-and-shelfmarks.md) לסימוני מדף תקניים ופרוטוקולי עבודה מול **כתיב**, **SfarData**, **פרידברג (FGP)**, **דיקטה**, **PGP**, **CUDL**, **DigiVatLib**, **Gallica**, **Bodleian**, **e-codices** ו-**MDZ (מינכן)**. לאתרים דינמיים הפעל מיד את סוכן ה-`browser` (וב-FGP בקש מהמשתמש להתחבר בעת הצורך).
+## 2. חיפוש והורדה ממאגרים בין-לאומיים (כולל IIIF)
+- קרא את [databases-and-shelfmarks.md](./references/databases-and-shelfmarks.md) לסימוני מדף תקניים ופרוטוקולי עבודה מול **כתיב**, **SfarData**, **פרידברג (FGP)**, **דיקטה**, **PGP**, **CUDL**, **DigiVatLib**, **Gallica**, **Bodleian**, **e-codices** ו-**MDZ (מינכן)**.
+- **הורדת דפי כתב יד אוטומטית ממניפסט IIIF (`fetch_iiif.py`):** פועל מול IIIF v2 ו-v3 (כתיב/הספרייה הלאומית, CUDL, בודליאנה, DigiVatLib, Gallica, MDZ):
+  ```bash
+  python3 "<SKILL_DIR>/scripts/fetch_iiif.py" inspect --manifest "<IIIF_MANIFEST_URL>"
+  python3 "<SKILL_DIR>/scripts/fetch_iiif.py" download --manifest "<IIIF_MANIFEST_URL>" --out-dir "<OUT_DIR>" --pages 1-5 --width 2200
+  ```
+- לאתרים דינמיים שאין להם קישור IIIF ישיר הפעל את סוכן ה-`browser` (וב-FGP בקש מהמשתמש להתחבר בעת הצורך).

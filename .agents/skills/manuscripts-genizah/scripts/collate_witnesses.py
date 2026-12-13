@@ -299,18 +299,140 @@ def format_markdown(res: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+HEB_APP_LETTERS = [
+    "א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י", "יא", "יב", "יג", "יד", "טו", "טז", "יז", "יח", "יט", "כ",
+    "כא", "כב", "כג", "כד", "כה", "כו", "כז", "כח", "כט", "ל", "לא", "לב", "לג", "לד", "לה", "לו", "לז", "לח", "לט", "מ",
+]
+
+
+def app_marker(idx: int) -> str:
+    return HEB_APP_LETTERS[idx] if idx < len(HEB_APP_LETTERS) else str(idx + 1)
+
+
+def format_philological_entry(
+    v: Dict[str, Any],
+    base_siglum: str,
+    all_witness_sigla: List[str],
+    apparatus_style: str = "negative",
+) -> str:
+    """Formats a single critical apparatus entry in standard Hebrew scholarly shorthand."""
+    i1, i2 = v["span"]
+    by_reading: Dict[Tuple[str, str], List[str]] = {}
+    divergent_sigla = set()
+    for r in v["readings"]:
+        by_reading.setdefault((r["op"], r["reading"]), []).append(r["siglum"])
+        divergent_sigla.add(r["siglum"])
+
+    parts: List[str] = []
+    if apparatus_style == "positive":
+        agreeing = [base_siglum] + [s for s in all_witness_sigla if s not in divergent_sigla]
+        lemma_head = f"{v['lemma']} {' '.join(agreeing)}]"
+    else:
+        lemma_head = f"{v['lemma']}]"
+
+    for (op, reading), sigla in by_reading.items():
+        sig_str = " ".join(sigla)
+        if i1 == i2:
+            pref = "נוסף לפניו" if i1 == 0 else "נוסף"
+            parts.append(f"{sig_str}: {pref} {reading}")
+        elif op == "delete" or not reading:
+            parts.append(f"{sig_str}: ליתא")
+        else:
+            parts.append(f"{sig_str}: {reading}")
+
+    return f"{lemma_head} " + " | ".join(parts) + "."
+
+
+def format_book_json(res: Dict[str, Any], apparatus_style: str = "negative") -> str:
+    """Builds a ready-to-embed typeset_book.py section with {{app:...}} markers and apparatus dict."""
+    base_siglum = res["base_siglum"]
+    base_tokens = list(res["base_tokens"])
+    all_witness_sigla = sorted({r["siglum"] for v in res["variants"] for r in v["readings"]})
+
+    # Map token end-index -> list of apparatus markers
+    insert_after: Dict[int, List[str]] = {}
+    apparatus_dict: Dict[str, str] = {}
+
+    for idx, v in enumerate(res["variants"]):
+        mk = app_marker(idx)
+        i1, i2 = v["span"]
+        anchor = max(0, i2 - 1) if i2 > 0 else 0
+        insert_after.setdefault(anchor, []).append(f"{{{{app:{mk}}}}}")
+        apparatus_dict[mk] = format_philological_entry(v, base_siglum, all_witness_sigla, apparatus_style)
+
+    annotated_tokens: List[str] = []
+    for t_idx, tok in enumerate(base_tokens):
+        suffix = "".join(insert_after.get(t_idx, []))
+        annotated_tokens.append(tok + suffix)
+
+    payload = {
+        "section": {
+            "label": "[א]",
+            "text": " ".join(annotated_tokens),
+        },
+        "apparatus": apparatus_dict,
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2)
+
+
+def format_tei_xml_fragment(res: Dict[str, Any]) -> str:
+    """Builds a TEI-XML P5 <p> fragment with inline <app><lem>...</lem><rdg>...</rdg></app>."""
+    import xml.sax.saxutils as sax
+
+    base_siglum = res["base_siglum"]
+    base_tokens = list(res["base_tokens"])
+    variants_by_start: Dict[int, List[Dict[str, Any]]] = {}
+    for v in res["variants"]:
+        variants_by_start.setdefault(v["span"][0], []).append(v)
+
+    out_parts: List[str] = []
+    idx = 0
+    while idx < len(base_tokens):
+        vs = variants_by_start.get(idx, [])
+        if not vs:
+            out_parts.append(sax.escape(base_tokens[idx]))
+            idx += 1
+            continue
+        # Handle first non-overlapping span starting at idx
+        v = vs[0]
+        i1, i2 = v["span"]
+        lem_text = "" if i1 == i2 else " ".join(base_tokens[i1:i2])
+        rdgs = []
+        for r in v["readings"]:
+            wit_id = re.sub(r"[^A-Za-z0-9_\-א-ת]", "", r["siglum"])
+            rdg_txt = sax.escape(r["reading"])
+            rdgs.append(f'<rdg wit="#{wit_id}">{rdg_txt}</rdg>')
+        base_id = re.sub(r"[^A-Za-z0-9_\-א-ת]", "", base_siglum)
+        out_parts.append(f'<app><lem wit="#{base_id}">{sax.escape(lem_text)}</lem>{"".join(rdgs)}</app>')
+        if i1 == i2:
+            out_parts.append(sax.escape(base_tokens[idx]))
+            idx += 1
+        else:
+            idx = max(idx + 1, i2)
+
+    return '<p xml:lang="he">\n  ' + " ".join(out_parts) + "\n</p>"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Collate Hebrew/Judeo-Arabic textual witnesses.")
     parser.add_argument("--input", required=True, help="Path to UTF-8 JSON file with base_text and witnesses.")
     parser.add_argument("--output", required=False, help="Optional output file path.")
     parser.add_argument("--ignore-orthography", action="store_true", help="Separate orthographic variants from substantive apparatus.")
     parser.add_argument("--stemma", action="store_true", help="Compute agreement matrix and UPGMA draft stemma (Mermaid).")
-    parser.add_argument("--format", choices=["md", "json"], default="md")
+    parser.add_argument("--apparatus-style", choices=["negative", "positive"], default="negative", help="Negative (default) or Positive critical apparatus.")
+    parser.add_argument("--format", choices=["md", "json", "book-json", "tei"], default="md")
     args = parser.parse_args()
 
     data = json.loads(Path(args.input).read_text(encoding="utf-8-sig"))
     res = collate(data, ignore_orthography=args.ignore_orthography, include_stemma=args.stemma)
-    out_text = json.dumps(res, ensure_ascii=False, indent=2) if args.format == "json" else format_markdown(res)
+    if args.format == "json":
+        out_text = json.dumps(res, ensure_ascii=False, indent=2)
+    elif args.format == "book-json":
+        out_text = format_book_json(res, apparatus_style=args.apparatus_style)
+    elif args.format == "tei":
+        out_text = format_tei_xml_fragment(res)
+    else:
+        out_text = format_markdown(res)
 
     if args.output:
         Path(args.output).write_text(out_text, encoding="utf-8")
