@@ -41,29 +41,39 @@ from hebrew_scholar_utils import canonical_source_sort_key, classify_source_corp
 # 1. INLINE MARKUP PARSER ({{fn:1}}, {{app:א}}, {{idx:מונח}}, **bold**, *italic*)
 # ---------------------------------------------------------------------------
 
-IDX_RE = re.compile(r"\{\{(?:idx|src|person|ms):([^}]+)\}\}")
+IDX_RE = re.compile(r"\{\{(?:idx|src|person|place|ms):([^}]+)\}\}")
 SUBJ_IDX_RE = re.compile(r"\{\{idx:([^}]+)\}\}")
 SRC_IDX_RE = re.compile(r"\{\{src:([^}]+)\}\}")
 PERSON_IDX_RE = re.compile(r"\{\{person:([^}]+)\}\}")
+PLACE_IDX_RE = re.compile(r"\{\{place:([^}]+)\}\}")
 MS_IDX_RE = re.compile(r"\{\{ms:([^}]+)\}\}")
+
+INDEX_REGEX_MAP = {
+    "src": SRC_IDX_RE,
+    "idx": SUBJ_IDX_RE,
+    "person": PERSON_IDX_RE,
+    "place": PLACE_IDX_RE,
+    "ms": MS_IDX_RE,
+}
 
 
 def strip_idx_markers(text: str) -> str:
     return IDX_RE.sub("", text)
 
 
-def collect_idx_terms(obj: Any, found: Set[str]) -> None:
+def collect_idx_terms(obj: Any, found: Set[str], kind: str = "idx") -> None:
+    rx = INDEX_REGEX_MAP[kind]
     if isinstance(obj, str):
-        for m in SUBJ_IDX_RE.finditer(obj):
+        for m in rx.finditer(obj):
             term = m.group(1).strip()
             if term:
                 found.add(term)
     elif isinstance(obj, list):
         for item in obj:
-            collect_idx_terms(item, found)
+            collect_idx_terms(item, found, kind)
     elif isinstance(obj, dict):
         for v in obj.values():
-            collect_idx_terms(v, found)
+            collect_idx_terms(v, found, kind)
 
 
 def render_inline_html(text: str) -> str:
@@ -81,11 +91,13 @@ def render_inline_html(text: str) -> str:
         escaped,
     )
     escaped = re.sub(
-        r"\{\{idx:([^}]+)\}\}",
-        lambda m: f'<span class="idx-mark" data-idx="{html.escape(m.group(1).strip(), True)}"></span>',
+        r"\{\{(idx|src|person|place|ms):([^}]+)\}\}",
+        lambda m: (
+            f'<span class="idx-mark" data-kind="{m.group(1)}" '
+            f'data-idx="{html.escape(m.group(2).strip(), True)}"></span>'
+        ),
         escaped,
     )
-    escaped = re.sub(r"\{\{(?:src|person|ms):([^}]+)\}\}", "", escaped)
     return escaped
 
 
@@ -382,20 +394,24 @@ PAGINATOR_JS = r"""
       }
     });
 
-    // Populate automatic subject index from {{idx:...}} markers
-    const idxMap = {};
+    // Populate all 5 automatic scholarly indices (src, idx, person, place, ms)
+    const idxMap = { src: {}, idx: {}, person: {}, place: {}, ms: {} };
     for (const st of sheets) {
       st.sheet.querySelectorAll(".idx-mark[data-idx]").forEach(mk => {
+        const kind = mk.dataset.kind || "idx";
         const term = mk.dataset.idx;
-        if (!idxMap[term]) idxMap[term] = new Set();
-        idxMap[term].add(st.pageNumber);
+        if (!idxMap[kind]) idxMap[kind] = {};
+        if (!idxMap[kind][term]) idxMap[kind][term] = new Set();
+        idxMap[kind][term].add(st.pageNumber);
       });
     }
     document.querySelectorAll(".idx-pages[data-term]").forEach(el => {
+      const kind = el.dataset.kind || "idx";
       const term = el.dataset.term;
       const manual = (el.dataset.manual || "").trim();
-      const autoNums = idxMap[term]
-        ? Array.from(idxMap[term]).sort((a, b) => a - b).map(n => formatPageNum(n, pageNumMode))
+      const hitSet = idxMap[kind] && idxMap[kind][term];
+      const autoNums = hitSet
+        ? Array.from(hitSet).sort((a, b) => a - b).map(n => formatPageNum(n, pageNumMode))
         : [];
       const parts = [];
       if (manual) parts.push(manual);
@@ -485,12 +501,27 @@ def generate_html_book(spec: Dict[str, Any]) -> str:
     toc_entries: List[Dict[str, str]] = []
     staging_blocks: List[str] = []
 
+    auto_src_terms: Set[str] = set()
     auto_terms: Set[str] = set()
-    if spec.get("auto_subject_index"):
-        collect_idx_terms(spec, auto_terms)
+    auto_person_terms: Set[str] = set()
+    auto_place_terms: Set[str] = set()
+    auto_ms_terms: Set[str] = set()
+    collect_idx_terms(spec, auto_src_terms, "src")
+    collect_idx_terms(spec, auto_terms, "idx")
+    collect_idx_terms(spec, auto_person_terms, "person")
+    collect_idx_terms(spec, auto_place_terms, "place")
+    collect_idx_terms(spec, auto_ms_terms, "ms")
 
+    manual_src: Dict[str, str] = spec.get("source_index") or {}
     manual_subj: Dict[str, str] = spec.get("subject_index") or {}
+    manual_person: Dict[str, str] = spec.get("person_index") or {}
+    manual_place: Dict[str, str] = spec.get("place_index") or {}
+    manual_ms: Dict[str, str] = spec.get("manuscript_index") or {}
+    has_source_index = bool(manual_src or auto_src_terms)
     has_subject_index = bool(manual_subj or auto_terms)
+    has_person_index = bool(manual_person or auto_person_terms)
+    has_place_index = bool(manual_place or auto_place_terms)
+    has_ms_index = bool(manual_ms or auto_ms_terms)
 
     title = spec.get("title", "שם הספר")
     subtitle = spec.get("subtitle", "")
@@ -679,31 +710,43 @@ def generate_html_book(spec: Dict[str, Any]) -> str:
                 + f'<table class="booktabs"><thead><tr>{th_html}</tr></thead><tbody>{tr_html}</tbody></table></div>'
             )
 
-    if spec.get("source_index"):
-        sorted_sources = sorted(spec["source_index"].items(), key=lambda kv: canonical_source_sort_key(kv[0]))
+    def _append_html_index(
+        kind: str,
+        toc_id: str,
+        chapter_title: str,
+        heading: str,
+        manual_map: Dict[str, str],
+        auto_set: Set[str],
+        start_odd: bool = False,
+        canonical: bool = False,
+    ) -> None:
+        all_keys = set(manual_map.keys()) | auto_set
+        if not all_keys:
+            return
+        ordered = sorted(all_keys, key=canonical_source_sort_key) if canonical else sorted(all_keys)
+        odd_str = "true" if start_odd else "false"
         staging_blocks.append(
-            f'<div data-kind="chapter-start" data-start-odd="true" data-single-col="true" data-toc-id="toc-src-idx" data-chapter-title="מפתח המקורות">'
-            f'<div class="chapter-opener"><h2 class="ch-main-title">מפתח המקורות והמקבילות</h2><div class="ch-rule"></div></div></div>'
-        )
-        items_html = "".join(
-            f'<div class="idx-entry"><strong>{html.escape(src)}</strong> — {html.escape(refs)}</div>'
-            for src, refs in sorted_sources
-        )
-        staging_blocks.append(f'<div class="two-col-index">{items_html}</div>')
-
-    if has_subject_index:
-        all_terms = sorted(set(manual_subj.keys()) | auto_terms)
-        staging_blocks.append(
-            f'<div data-kind="chapter-start" data-start-odd="false" data-single-col="true" data-toc-id="toc-subj-idx" data-chapter-title="מפתח הנושאים והמונחים">'
-            f'<div class="chapter-opener"><h2 class="ch-main-title">מפתח הנושאים והמונחים</h2><div class="ch-rule"></div></div></div>'
+            f'<div data-kind="chapter-start" data-start-odd="{odd_str}" data-single-col="true" data-toc-id="{toc_id}" data-chapter-title="{html.escape(chapter_title, True)}">'
+            f'<div class="chapter-opener"><h2 class="ch-main-title">{html.escape(heading)}</h2><div class="ch-rule"></div></div></div>'
         )
         items_html = "".join(
             f'<div class="idx-entry" data-term="{html.escape(term, True)}"><strong>{html.escape(term)}</strong> — '
-            f'<span class="idx-pages" data-term="{html.escape(term, True)}" data-manual="{html.escape(manual_subj.get(term, ""), True)}">'
-            f'{html.escape(manual_subj.get(term, "—"))}</span></div>'
-            for term in all_terms
+            f'<span class="idx-pages" data-kind="{kind}" data-term="{html.escape(term, True)}" data-manual="{html.escape(str(manual_map.get(term, "")), True)}">'
+            f'{html.escape(str(manual_map.get(term, "—")))}</span></div>'
+            for term in ordered
         )
         staging_blocks.append(f'<div class="two-col-index">{items_html}</div>')
+
+    if has_source_index:
+        _append_html_index("src", "toc-src-idx", "מפתח המקורות", "מפתח המקורות והמקבילות", manual_src, auto_src_terms, start_odd=True, canonical=True)
+    if has_subject_index:
+        _append_html_index("idx", "toc-subj-idx", "מפתח הנושאים והמונחים", "מפתח הנושאים והמונחים", manual_subj, auto_terms)
+    if has_person_index:
+        _append_html_index("person", "toc-pers-idx", "מפתח האישים", "מפתח האישים", manual_person, auto_person_terms)
+    if has_place_index:
+        _append_html_index("place", "toc-place-idx", "מפתח המקומות", "מפתח המקומות", manual_place, auto_place_terms)
+    if has_ms_index:
+        _append_html_index("ms", "toc-ms-idx", "מפתח כתבי היד", "מפתח כתבי היד וקטעי הגניזה", manual_ms, auto_ms_terms)
 
     if spec.get("bibliography"):
         bib = spec["bibliography"]
@@ -1030,17 +1073,36 @@ def generate_docx_book(spec: Dict[str, Any], out_path: Path) -> None:
         )
         return fn_seq
 
+    DOCX_XE_FLAGS = {"src": "s", "idx": "i", "person": "p", "place": "g", "ms": "m"}
+    docx_xe_used: Set[str] = set()
+
+    def make_xe_field(kind: str, term: str) -> str:
+        docx_xe_used.add(kind)
+        flag = DOCX_XE_FLAGS[kind]
+        safe_term = term.replace('"', "'").replace("!", ":")
+        instr = _xml_esc(f' XE "{safe_term}" \\f "{flag}" ')
+        return (
+            '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+            f'<w:r><w:instrText xml:space="preserve">{instr}</w:instrText></w:r>'
+            '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+        )
+
     def runs_from_markup(text: str, chap_fns: Dict[str, str], chap_apps: Dict[str, str], font_override: Optional[str] = None, size_hp: int = 22) -> str:
         rfont = font_override or main_font
-        clean_src = strip_idx_markers(text)
-        tokens = re.split(r"(\{\{fn:[^}]+\}\}|\{\{app:[^}]+\}\}|\*\*[^*]+\*\*)", clean_src)
+        tokens = re.split(
+            r"(\{\{fn:[^}]+\}\}|\{\{app:[^}]+\}\}|\{\{(?:idx|src|person|place|ms):[^}]+\}\}|\*\*[^*]+\*\*)",
+            text,
+        )
         out_runs: List[str] = []
         for tok in tokens:
             if not tok:
                 continue
             m_fn = re.match(r"^\{\{fn:([^}]+)\}\}$", tok)
             m_ap = re.match(r"^\{\{app:([^}]+)\}\}$", tok)
-            if m_fn:
+            m_ix = re.match(r"^\{\{(idx|src|person|place|ms):([^}]+)\}\}$", tok)
+            if m_ix:
+                out_runs.append(make_xe_field(m_ix.group(1), m_ix.group(2).strip()))
+            elif m_fn:
                 fid = m_fn.group(1)
                 wid = register_fn(chap_fns.get(fid, f"[הערה {fid}]"))
                 out_runs.append(
@@ -1146,6 +1208,21 @@ def generate_docx_book(spec: Dict[str, Any], out_path: Path) -> None:
         body_parts.append(make_p(runs_from_markup("**מפתח המקורות והמקבילות**", {}, {}, size_hp=30), jc="center", page_break=True))
         for src, refs in sorted(spec["source_index"].items(), key=lambda kv: canonical_source_sort_key(kv[0])):
             body_parts.append(make_p(runs_from_markup(f"**{src}** — {refs}", {}, {}, size_hp=20), space_after=60))
+
+    for kind, heading in (
+        ("src", "מפתח המקורות (שדה אוטומטי — לחץ F9 לעדכון)"),
+        ("idx", "מפתח הנושאים והמונחים"),
+        ("person", "מפתח האישים"),
+        ("place", "מפתח המקומות"),
+        ("ms", "מפתח כתבי היד"),
+    ):
+        if kind in docx_xe_used:
+            flag = DOCX_XE_FLAGS[kind]
+            body_parts.append(make_p(runs_from_markup(f"**{heading}**", {}, {}, size_hp=30), jc="center", page_break=True))
+            body_parts.append(
+                f'<w:p><w:pPr><w:bidi/></w:pPr>'
+                f'<w:fldSimple w:instr="INDEX \\f &quot;{flag}&quot; \\c &quot;2&quot;"/></w:p>'
+            )
 
     pg_num_xml = '<w:pgNumType w:fmt="hebrew1"/>' if page_numbering == "hebrew" else ""
     sect_pr = (
@@ -1299,6 +1376,7 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
     has_subj_idx = bool(SUBJ_IDX_RE.search(raw_blob))
     has_src_idx = bool(SRC_IDX_RE.search(raw_blob))
     has_pers_idx = bool(PERSON_IDX_RE.search(raw_blob))
+    has_place_idx = bool(PLACE_IDX_RE.search(raw_blob))
     has_ms_idx = bool(MS_IDX_RE.search(raw_blob))
 
     def tex_inline(s: str, fns: Dict[str, str], apps: Dict[str, str]) -> str:
@@ -1320,6 +1398,9 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
 
         def _rep_pers(m: re.Match) -> str:
             return _stash(rf"\index[pers]{{{_tex_esc(m.group(1).strip())}}}")
+
+        def _rep_place(m: re.Match) -> str:
+            return _stash(rf"\index[place]{{{_tex_esc(m.group(1).strip())}}}")
 
         def _rep_ms(m: re.Match) -> str:
             return _stash(rf"\index[ms]{{{_tex_esc(m.group(1).strip())}}}")
@@ -1345,6 +1426,7 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
         tmp = SUBJ_IDX_RE.sub(_rep_idx, s)
         tmp = SRC_IDX_RE.sub(_rep_src, tmp)
         tmp = PERSON_IDX_RE.sub(_rep_pers, tmp)
+        tmp = PLACE_IDX_RE.sub(_rep_place, tmp)
         tmp = MS_IDX_RE.sub(_rep_ms, tmp)
         tmp = re.sub(r"\{\{fn:([^}]+)\}\}", _rep_fn, tmp)
         tmp = re.sub(r"\{\{app:([^}]+)\}\}", _rep_app, tmp)
@@ -1410,6 +1492,8 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
         lines.append(r"\makeindex[name=src,title={מפתח מקורות (אוטומטי)},columns=2]")
     if has_pers_idx:
         lines.append(r"\makeindex[name=pers,title={מפתח אישים},columns=2]")
+    if has_place_idx:
+        lines.append(r"\makeindex[name=place,title={מפתח מקומות},columns=2]")
     if has_ms_idx:
         lines.append(r"\makeindex[name=ms,title={מפתח כתבי יד},columns=2]")
 
@@ -1568,6 +1652,8 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
         lines.append(r"\printindex[subj]")
     if has_pers_idx:
         lines.append(r"\printindex[pers]")
+    if has_place_idx:
+        lines.append(r"\printindex[place]")
     if has_ms_idx:
         lines.append(r"\printindex[ms]")
 
