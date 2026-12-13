@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# On-demand Typst + Hebrew/Arabic fonts installer for Antigravity Remote Agents (Linux).
+# On-demand Typst + Hebrew/Arabic fonts + poppler-utils (pdftoppm) installer for Linux.
 # Fast (~10s) installer; run ONLY when Typst PDF compilation is requested in a cloud session.
 set -euo pipefail
 
@@ -29,11 +29,11 @@ if ! command -v typst >/dev/null 2>&1; then
   export PATH="${HOME}/.local/bin:${PATH}"
 fi
 
-if ! fc-list : family 2>/dev/null | grep -qiE 'FrankRuehl|Frank Ruhl|Ezra SIL'; then
-  echo "Installing Hebrew/Arabic scholarly fonts..."
+if ! command -v pdftoppm >/dev/null 2>&1 || ! fc-list : family 2>/dev/null | grep -qiE 'FrankRuehl|Frank Ruhl|Ezra SIL'; then
+  echo "Installing poppler-utils and Hebrew/Arabic scholarly fonts..."
   $SUDO apt-get update -qq
   $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    culmus fonts-sil-ezra fonts-hosny-amiri fontconfig || true
+    poppler-utils culmus fonts-sil-ezra fonts-hosny-amiri fontconfig || true
 
   FONT_DIR="${HOME}/.local/share/fonts/hebrew-scholar"
   mkdir -p "$FONT_DIR"

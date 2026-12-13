@@ -70,3 +70,18 @@ description: >-
 
 ### ב. תקן בין-לאומי באנגלית (*Chicago Notes & Bibliography* / *SBL Handbook of Style*)
 - שמור על קיצורי *SBL* תקניים לכתבי עת וסדרות (*JQR, HTR, HUCA, JSJ, Tarbiz, Zion*) ותעתיק שמות ספרים עבריים לפי תקן SBL / ספריית הקונגרס.
+
+---
+
+## חיפוש מקורות מקוונים מהיר מהטרמינל (`search_sources.py`)
+
+בסביבת ענן (ללא אוצריא מקומי) או כגיבוי מהיר מקומי, ניתן להריץ את [search_sources.py](./scripts/search_sources.py) (ללא תלויות חיצוניות):
+
+```bash
+python3 "<SKILL_DIR>/scripts/search_sources.py" sefaria-search --query "מאימתי קורין את שמע" --limit 5
+python3 "<SKILL_DIR>/scripts/search_sources.py" sefaria-text --ref "Berakhot 2a"
+python3 "<SKILL_DIR>/scripts/search_sources.py" wikisource --query "משנה ברכות" --limit 5
+python3 "<SKILL_DIR>/scripts/search_sources.py" google-books --query "גניזת קהיר" --limit 5
+python3 "<SKILL_DIR>/scripts/search_sources.py" hebrewbooks --query "שו\"ת הרשב\"א" --limit 5
+python3 "<SKILL_DIR>/scripts/search_sources.py" rambi --query "משנה תורה" --limit 5
+```

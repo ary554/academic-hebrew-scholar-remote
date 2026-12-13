@@ -17,11 +17,16 @@ description: >-
 
 ## 1. נוהל חובה לפענוח תמונת כתב יד (6 שלבים)
 
-### שלב 1: השבחת התמונה, יישור, פיצול טורים וחיתוך שורות (`enhance_manuscript.ps1`)
-**אל תנסה לקרוא דף צפוף מתמונה מוקטנת אחת.** הרץ בתוך הסנדבוקס את [enhance_manuscript.ps1](./scripts/enhance_manuscript.ps1):
+### שלב 1: השבחת התמונה, יישור, פיצול טורים וחיתוך שורות (`enhance_manuscript.ps1` / `enhance_manuscript.py`)
+**אל תנסה לקרוא דף צפוף מתמונה מוקטנת אחת.** הרץ בתוך הסנדבוקס את מעבדת עיבוד התמונה:
 
+- **ב-Windows:** הרץ את [enhance_manuscript.ps1](./scripts/enhance_manuscript.ps1):
 ```powershell
-powershell -ExecutionPolicy Bypass -File "C:\Users\mgold\.gemini\config\plugins\academic-hebrew-scholar\skills\manuscripts-genizah\scripts\enhance_manuscript.ps1" -InputPath "<PATH_TO_IMAGE>" -OutputDir "<SCRATCH_DIR>\ms_prep" -Deskew -Lines -Columns auto -InkMode auto
+powershell -ExecutionPolicy Bypass -File "<SKILL_DIR>\scripts\enhance_manuscript.ps1" -InputPath "<PATH_TO_IMAGE>" -OutputDir "<SCRATCH_DIR>\ms_prep" -Deskew -Lines -Columns auto -InkMode auto
+```
+- **ב-Linux / ענן (או חוצה-פלטפורמות):** הרץ את [enhance_manuscript.py](./scripts/enhance_manuscript.py) *(אם `PIL` חסר, הרץ תחילה פעם אחת `bash <SKILL_DIR>/scripts/setup_imaging_linux.sh`)*:
+```bash
+python3 "<SKILL_DIR>/scripts/enhance_manuscript.py" --input "<PATH_TO_IMAGE>" --out-dir "<SCRATCH_DIR>/ms_prep" --deskew --lines --columns auto --ink-mode auto
 ```
 - **דגלים נוספים לפי הצורך:**
   - `-InkMode black` (דיו שחורה אשכנזית), `brown` (דיו חומה מזרחית/גניזה), `red` (כותרות ורובריקות אדומות → `04_red_ink.png`), `faded` (ניגודיות מקומית לדיו דהויה).

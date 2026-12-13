@@ -1,0 +1,50 @@
+name: Validate Skills & Scripts
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow for manuscript imaging check
+        run: pip install pillow
+
+      - name: Check Python syntax across all skills
+        run: |
+          python3 -m py_compile $(find .agents/skills -name '*.py')
+
+      - name: Check shell script syntax
+        run: |
+          for f in $(find .agents/skills -name '*.sh'); do
+            bash -n "$f"
+          done
+
+      - name: Smoke-test CLI scripts
+        run: |
+          python3 .agents/skills/book-design-edition/scripts/hebrew_scholar_utils.py gematria 15 | grep -q "טו"
+          python3 .agents/skills/book-design-edition/scripts/typeset_book.py \
+            --spec .agents/skills/book-design-edition/examples/academic_sources.json \
+            --html /tmp/ci_test.html \
+            --docx /tmp/ci_test.docx \
+            --tex /tmp/ci_test.tex
+          test -s /tmp/ci_test.html
+          test -s /tmp/ci_test.docx
+          test -s /tmp/ci_test.tex
+          python3 .agents/skills/book-design-edition/scripts/render_pages.py --help >/dev/null
+          python3 .agents/skills/manuscripts-genizah/scripts/enhance_manuscript.py --help >/dev/null
+          python3 .agents/skills/manuscripts-genizah/scripts/expand_abbreviations.py --help >/dev/null
+          python3 .agents/skills/manuscripts-genizah/scripts/collate_witnesses.py --help >/dev/null
+          python3 .agents/skills/textual-criticism-and-sources/scripts/search_sources.py --help >/dev/null
+          python3 .agents/skills/academic-review/scripts/extract_citations.py --help >/dev/null
+          echo "All smoke tests passed!"

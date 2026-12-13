@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# On-demand XeLaTeX + Hebrew/Arabic fonts installer for Antigravity Remote Agents (Linux).
+# On-demand XeLaTeX + Hebrew/Arabic fonts + poppler-utils (pdftoppm) installer for Linux.
 # Run ONLY when XeLaTeX PDF compilation is requested in a cloud session.
 set -euo pipefail
 
-if command -v xelatex >/dev/null 2>&1; then
-  echo "XeLaTeX is already installed: $(xelatex --version | head -n 1)"
+if command -v xelatex >/dev/null 2>&1 && command -v pdftoppm >/dev/null 2>&1; then
+  echo "XeLaTeX & pdftoppm already installed: $(xelatex --version | head -n 1)"
   exit 0
 fi
 
@@ -13,7 +13,7 @@ if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then
   SUDO="sudo"
 fi
 
-echo "Installing XeLaTeX and Hebrew/Arabic scholarly fonts (on-demand)..."
+echo "Installing XeLaTeX, poppler-utils (pdftoppm), and Hebrew/Arabic scholarly fonts (on-demand)..."
 $SUDO apt-get update -qq
 $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
   texlive-xetex \
@@ -21,6 +21,7 @@ $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recomme
   texlive-fonts-recommended \
   texlive-lang-other \
   texlive-lang-arabic \
+  poppler-utils \
   culmus \
   fonts-sil-ezra \
   fonts-hosny-amiri \
