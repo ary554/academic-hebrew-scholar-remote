@@ -28,6 +28,7 @@ description: >-
 2. **תרגום פילולוגי-ביקורתי של מקורות עתיקים (מזרח קדום, ארמית, סורית, יוונית, לטינית, כתבי יד):**
    - קרא את [transliteration-and-languages-guide.md](./references/transliteration-and-languages-guide.md).
    - הקפד על מוסכמות סימון פילולוגיות עקביות: `[...]` לחסר/שבר, `[השלמה]` להשלמת מתרגם מנומקת, `(הבהרה)` לתוספת מתבקשת בעברית שאינה מפורשת בלשון המקור, וניקוד עזר לשמות זרים ומונחים נדירים בצירוף תעתיק Unicode מדעי (`š, ḫ, ṣ, ṭ, ā, ī, ū, ʾ, ʿ`).
+   - **שומרית ומצרית קדומה/דמוטית:** תרגם תמיד בהישען על מהדורה פילולוגית או תעתיק מאומת (כגון ETCSL via `etcsl_search`, Lambert, Foster, Lichtheim) ולא מתרגום חופשי ללא מקור ייחוס.
 3. **תרגום שפות מדוברות ומודרניות — אקדמי, ספרותי, עיתונאי, קהילתי ויומיומי (אנגלית, גרמנית, ספרדית, הונגרית, צרפתית, איטלקית, רוסית, פולנית, ערבית מודרנית ועוד — וכן תרגום דו-כיווני מעברית לשפות אלו):**
    - קרא את [modern-spoken-languages-guide.md](./references/modern-spoken-languages-guide.md) (וכן את [transliteration-and-languages-guide.md](./references/transliteration-and-languages-guide.md) לתעתיק אקדמי).
    - זהה את המשלב המדויק (אקדמי/מחקרי, ספרותי, עיוני, מדובר/יומיומי או קהילתי-תורני) והפק עברית טבעית ונטולת "תרגומית": פרק סביל מוגזם ומשפטים מפותלים, המר ניבים (*idioms*) למקבילות עבריות טבעיות, ושמור על **דקויות ההסתייגות המחקרית** (`wohl`, `arguably`, `ostensibly`, `mutmaßlich`), המיקוד ההונגרי, הסובחונטיבו הספרדי וריאליה היסטורית-יהודית (אוסטרו-הונגריה, גרמניה, ספרד ואמריקה הלטינית).
@@ -67,3 +68,9 @@ description: >-
    python "C:\Users\mgold\.gemini\config\plugins\academic-hebrew-scholar\skills\hebrew-translation\scripts\translation_qa.py" --source "<SOURCE.txt>" --translation "<TRANSLATION.txt>"
    ```
    משווה מספר פסקאות, יחס משפטים לכל פסקה (מתריע על חשד להשמטה/תוספת), התאמת מספרים, איזון סוגריים ומירכאות, ומילים זרות שנותרו בתרגום.
+3. **השבת פסוקים מנוקדים ואימות ציטוטים מקראיים ([restore_citations.py](./scripts/restore_citations.py)):**
+   ```powershell
+   python "C:\Users\mgold\.gemini\config\plugins\academic-hebrew-scholar\skills\hebrew-translation\scripts\restore_citations.py" --input "<DRAFT.md>" --mode fill --output "<FILLED.md>" [--allow-online]
+   python "C:\Users\mgold\.gemini\config\plugins\academic-hebrew-scholar\skills\hebrew-translation\scripts\restore_citations.py" --input "<DRAFT.md>" --mode audit --report "<AUDIT.md>"
+   ```
+   מחליף תגיות `{{cite:ספר פרק, פסוק}}` בנוסח מנוקד מלא מאוצריא (או ספריא) ובודק דיוק וניקוד של ציטוטים קיימים.

@@ -25,6 +25,7 @@ import html
 import json
 import re
 import sys
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -238,11 +239,120 @@ def rambi_search(query: str, limit: int = 10) -> Dict[str, Any]:
     return {"source": "RAMBI (NLI)", "query": query, "count": len(results), "results": results}
 
 
+def crossref_search(query: str, limit: int = 10) -> Dict[str, Any]:
+    limit = max(1, min(int(limit), 25))
+    qs = urllib.parse.urlencode({"query": query, "rows": limit})
+    url = f"https://api.crossref.org/works?{qs}"
+    data = _http_get_json(url, timeout=20)
+    results = []
+    for item in data.get("message", {}).get("items", [])[:limit]:
+        authors = [
+            " ".join(p for p in (a.get("given", ""), a.get("family", "")) if p).strip()
+            for a in item.get("author", [])
+            if a.get("given") or a.get("family")
+        ]
+        year = None
+        for df in ("published-print", "published-online", "issued", "created"):
+            parts = item.get(df, {}).get("date-parts", [])
+            if parts and parts[0]:
+                year = parts[0][0]
+                break
+        titles = item.get("title") or [""]
+        containers = item.get("container-title") or [""]
+        results.append({
+            "title": titles[0] if titles else "",
+            "authors": authors,
+            "year": year,
+            "container_title": containers[0] if containers else "",
+            "volume": item.get("volume", ""),
+            "issue": item.get("issue", ""),
+            "page": item.get("page", ""),
+            "doi": item.get("DOI", ""),
+            "url": item.get("URL", ""),
+        })
+    return {"source": "Crossref", "query": query, "count": len(results), "results": results}
+
+
+def openalex_search(query: str, limit: int = 10) -> Dict[str, Any]:
+    limit = max(1, min(int(limit), 25))
+    qs = urllib.parse.urlencode({"search": query, "per-page": limit})
+    url = f"https://api.openalex.org/works?{qs}"
+    data = _http_get_json(url, timeout=20)
+    results = []
+    for w in data.get("results", [])[:limit]:
+        authors = [
+            au.get("author", {}).get("display_name", "")
+            for au in w.get("authorships", [])
+            if au.get("author", {}).get("display_name")
+        ]
+        src = (w.get("primary_location") or {}).get("source") or {}
+        results.append({
+            "title": w.get("display_name", ""),
+            "authors": authors,
+            "year": w.get("publication_year"),
+            "venue": src.get("display_name", ""),
+            "cited_by_count": w.get("cited_by_count", 0),
+            "doi": w.get("doi", ""),
+            "oa_url": (w.get("open_access") or {}).get("oa_url", ""),
+            "url": w.get("id", ""),
+        })
+    return {"source": "OpenAlex", "query": query, "count": len(results), "results": results}
+
+
+def _fold_cuneiform_ascii(s: str) -> str:
+    rep = (
+        s.lower()
+        .replace("š", "sh")
+        .replace("ḫ", "h")
+        .replace("ĝ", "g")
+        .replace("ṣ", "s")
+        .replace("ṭ", "t")
+    )
+    return "".join(ch for ch in unicodedata.normalize("NFKD", rep) if not unicodedata.combining(ch))
+
+
+def etcsl_search(query: str, limit: int = 10) -> Dict[str, Any]:
+    limit = max(1, min(int(limit), 25))
+    cat_url = "https://etcsl.orinst.ox.ac.uk/cgi-bin/etcsl.cgi?text=all"
+    page = _http_get(cat_url, timeout=25).decode("utf-8", errors="replace")
+    li_re = re.compile(
+        r"<li>\s*([0-9]+\.[0-9]+\.[0-9a-zA-Z]+)\s+(.*?):\s*"
+        r'<a[^>]+href=["\']([^"\']+)["\'][^>]*>transliteration</a>'
+        r'(?:\s*\|\s*<a[^>]+href=["\']([^"\']+)["\'][^>]*>translation</a>)?',
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    entries = []
+    for m in li_re.finditer(page):
+        comp_id = m.group(1).strip()
+        title = strip_html(m.group(2))
+        entries.append({
+            "composition_id": comp_id,
+            "title": title,
+            "transliteration_url": urllib.parse.urljoin("https://etcsl.orinst.ox.ac.uk/cgi-bin/", html.unescape(m.group(3))),
+            "translation_url": urllib.parse.urljoin("https://etcsl.orinst.ox.ac.uk/cgi-bin/", html.unescape(m.group(4))) if m.group(4) else "",
+            "_hay": _fold_cuneiform_ascii(f"{comp_id} {title}"),
+        })
+    norm_terms = [_fold_cuneiform_ascii(t) for t in query.split() if t.strip()]
+    matched = [
+        {k: v for k, v in e.items() if k != "_hay"}
+        for e in entries
+        if not norm_terms or all(t in e["_hay"] for t in norm_terms)
+    ]
+    if not matched and norm_terms:
+        fuzzy_terms = [t[:-1] if len(t) >= 5 else t for t in norm_terms]
+        matched = [
+            {k: v for k, v in e.items() if k != "_hay"}
+            for e in entries
+            if all(t in e["_hay"] for t in fuzzy_terms)
+        ]
+    return {"source": "ETCSL (Oxford)", "query": query, "count": len(matched[:limit]), "results": matched[:limit]}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Search online Jewish & academic source databases.")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    for name in ("sefaria-search", "wikisource", "google-books", "hebrewbooks", "rambi"):
+    for name in ("sefaria-search", "wikisource", "google-books", "hebrewbooks", "rambi", "crossref", "openalex", "etcsl"):
         p = sub.add_parser(name)
         p.add_argument("--query", required=True)
         p.add_argument("--limit", type=int, default=10)
@@ -270,6 +380,12 @@ def main() -> None:
             res = hebrewbooks_search(args.query, args.limit)
         elif args.cmd == "rambi":
             res = rambi_search(args.query, args.limit)
+        elif args.cmd == "crossref":
+            res = crossref_search(args.query, args.limit)
+        elif args.cmd == "openalex":
+            res = openalex_search(args.query, args.limit)
+        elif args.cmd == "etcsl":
+            res = etcsl_search(args.query, args.limit)
         else:
             raise ValueError(f"Unknown command: {args.cmd}")
         sys.stdout.buffer.write((json.dumps(res, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))

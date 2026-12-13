@@ -4,10 +4,12 @@
 
 - `AGENTS.md` — כללי העבודה והמחקר הראשיים.
 - `.agents/skills/academic-review/` — ביקורת ספרים, מהדורות מדעיות, שיפוט עמיתים וחילוץ מראי מקום.
-- `.agents/skills/book-design-edition/` — עריכה, מפתוח ועימוד ספרים מדעיים, תורניים ומקבילים.
-- `.agents/skills/hebrew-translation/` — תרגום מדעי, פילולוגי, תורני וספרותי.
+- `.agents/skills/book-design-edition/` — עריכה, מפתוח ועימוד ספרים מדעיים, תורניים ומקבילים (כולל תשתית מודולרית לספרים ארוכים `book_merger.py` + `project_ledger.py`, סימניות `hyperref`, בידוד Bidi, שירה ממוספרת ותעתוק דיפלומטי).
+- `.agents/skills/hebrew-translation/` — תרגום מדעי, פילולוגי, תורני וספרותי (כולל `restore_citations.py` להשבת פסוקים מנוקדים ולקסיקון קראי-כלאם).
 - `.agents/skills/manuscripts-genizah/` — פלאוגרפיה עברית, פענוח כתבי יד, פתיחת קיצורים והשוואת עדי נוסח.
-- `.agents/skills/textual-criticism-and-sources/` — ביקורת הנוסח, בירור סוגיות וביבליוגרפיה אקדמית.
+- `.agents/skills/textual-criticism-and-sources/` — ביקורת הנוסח, בירור סוגיות וביבליוגרפיה אקדמית (כולל חיפוש `Crossref`, `OpenAlex` ו-`ETCSL` ב-`search_sources.py`).
+
+*(גרסה `v3.1.0`)*
 
 ## חיבור ב-Antigravity Remote Agents
 

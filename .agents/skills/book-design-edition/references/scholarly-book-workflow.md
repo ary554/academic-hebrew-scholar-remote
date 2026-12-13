@@ -46,6 +46,7 @@
    - `{{place:מקום}}` ← מפתח מקומות (`imakeidx[name=place]`)
    - `{{ms:סימון מדף}}` ← מפתח כתבי יד (`imakeidx[name=ms]`)
 2. **הידור מקצועי ל-PDF:**
-   - לעימוד מדעי ותורני תקני ב-`LaTeX`: הרץ `typeset_book.py --spec book_spec.json --tex book.tex --pdf book.pdf --engine latex` (משתמש ב-`XeLaTeX`/`LuaLaTeX`, `polyglossia`, `manyfoot`, `lineno`, `paracol`, `imakeidx`).
+   - לספרים ארוכים (700–900+ עמודים), נהל תיקיית ספר מודולרית עם `book_merger.py` ו-`project_ledger.py`, ואמת תקינות ב-`book_qa.py --project-dir <DIR>`.
+   - לעימוד מדעי ותורני תקני ב-`LaTeX`: הרץ `typeset_book.py --project-dir <DIR> --tex book.tex --pdf book.pdf --engine latex` (או `--spec book_spec.json`, כולל `polyglossia`, `hyperref`/`bookmark`, `manyfoot`, `lineno`, `paracol`, `imakeidx`).
    - לעימוד מהיר וקליל ב-`Typst`: הרץ `typeset_book.py --spec book_spec.json --typst book.typ --pdf book.pdf --engine typst`.
    - לייצוא משלים: `--docx`, `--tag-prefix` (תוכנת תג), ו-`--html`.

@@ -58,24 +58,27 @@ description: >-
 קרא תחילה את סכמת ה-JSON וקטלוג הגופנים המותקנים ב-[fonts-and-engine-schema.md](./references/fonts-and-engine-schema.md).
 
 ### 1. הידור מקצועי ב-LaTeX (`XeLaTeX`/`LuaLaTeX`) או `Typst` (ברירת מחדל: `--engine auto`)
-שמור את תוכן הספר בקובץ `book_spec.json` והרץ:
+שמור את תוכן הספר בקובץ `book_spec.json` (או בתיקיית ספר מודולרית `--project-dir` לספרים ארוכים בני 700–900+ עמודים באמצעות [book_merger.py](./scripts/book_merger.py) ו-[project_ledger.py](./scripts/project_ledger.py)) והרץ:
 
 ```powershell
 python "C:\Users\mgold\.gemini\config\plugins\academic-hebrew-scholar\skills\book-design-edition\scripts\typeset_book.py" --spec "<BOOK_SPEC.json>" --tex "<OUT_DIR>\book.tex" --typst "<OUT_DIR>\book.typ" --pdf "<OUT_DIR>\book.pdf" --engine latex --docx "<OUT_DIR>\book.docx" --tag-prefix "<OUT_DIR>\book_tag"
+# או לפרויקט מודולרי (עם סינון פרקים לתצוגה מקדימה):
+python "C:\Users\mgold\.gemini\config\plugins\academic-hebrew-scholar\skills\book-design-edition\scripts\typeset_book.py" --project-dir "<PROJECT_DIR>" [--only-chapters 1-2] --tex "<OUT_DIR>\book.tex" --pdf "<OUT_DIR>\book.pdf" --engine latex
 ```
 פקודה אחת זו מייצרת:
-- `book.tex` — קוד `XeLaTeX`/`LuaLaTeX` מקצועי ומלא לכל 7 התבניות (`polyglossia`, `manyfoot` לשני מדורי מנגנון, `lineno` למספור שורות, `paracol` למהדורת קאפח מקבילה, `Noto Rashi Hebrew`, `imakeidx` ל-4 מפתחות מרובים, וביבליוגרפיה RTL/LTR).
+- `book.tex` — קוד `XeLaTeX`/`LuaLaTeX` מקצועי ומלא לכל 7 התבניות (`polyglossia`, `hyperref`/`bookmark` לסימניות PDF, בידוד Bidi אוטומטי ללועזית ולמספרי עמודים עם כוכבית, `manyfoot` לשני מדורי מנגנון, `lineno`, `paracol`, `Noto Rashi Hebrew`, `imakeidx` ל-5 מפתחות מרובים, בלוקי שירה ממוספרת, בלוקי תעתוק דיפלומטי ב-`Ezra SIL`, וביבליוגרפיה RTL/LTR).
 - `book.typ` — קוד `Typst` מודרני וקליל עם תמיכת RTL מלאה.
-- `book.pdf` — PDF מוכן לדפוס המהודר ישירות דרך **`XeLaTeX`/`LuaLaTeX`** (`--engine latex`), **`Typst`** (`--engine typst`), או **Chromium HTML** (`--engine html`, כגיבוי).
+- `book.pdf` — PDF מוכן לדפוס המהודר ישירות דרך **`XeLaTeX`/`LuaLaTeX`** (`--engine latex`), **`Typst`** (`--engine typst`), **`WeasyPrint`** (`--engine weasyprint`, כשמותקן), או **Chromium HTML** (`--engine html`, כגיבוי).
 - `book.docx` — קובץ Word RTL תקני עם הערות שוליים חיות, כותרות רצות, שדות מפתחות (`XE`/`INDEX`) ומספור עמודים.
 - `book_tag_main.txt` ו-`book_tag_notes.txt` — קבצים מקודדים (`@00..@20`) להזרמה ישירה לתוכנת **תג** או InDesign.
 - `--tei "<OUT_DIR>/book.tei.xml"` — ייצוא המהדורה המדעית בתקן **TEI-XML (P5)** הבינלאומי למדעי הרוח הדיגיטליים (כולל `<app>`, `<note>`, `<index>`, וטבלאות סינופטיות `<table type="synoptic">`).
-- **טבלאות סינופטיות (`synoptic_tables`):** ניתן לשלב בכל פרק מערך `synoptic_tables` (2–4 טורים מקבילים, כגון משנה–תוספתא–ירושלמי–בבלי) המעומד אוטומטית ב-HTML/PDF, DOCX, XeLaTeX, Typst ו-TEI-XML.
+- **תגיות ושדות מתקדמים בסכמה:** `part`, `subsections`, `poetry_blocks`, `diplomatic_blocks`, `appendices`, `parallel_index`, ציוני מהדורה `{{ed:...}}`, הפניות צולבות `{{label:...}}` / `{{ref:...}}` / `{{pageref:...}}`, וטבלאות סינופטיות `synoptic_tables`.
 
-### 2. «בדק בית לפני דפוס» (`book_qa.py` — Pre-Press QA)
-לפני ההידור הסופי, הרץ בקרת איכות כוללת על ה-JSON של הספר (תגיות שבורות, הערות יתומות/חסרות, אחידות גרשיים ומקפים, ממלאי-מקום, אורך הערות לעיונים, מאזן 5 המפתחות ואחידות מינוח):
-```bash
-python3 "<SKILL_DIR>/scripts/book_qa.py" --spec "<BOOK_SPEC.json>" [--glossary "<GLOSSARY.json>"] --output "<QA_REPORT.md>"
+### 2. «בדק בית לפני דפוס» (`book_qa.py` — Pre-Press QA) וניהול יומן פרויקט (`project_ledger.py`)
+לפני ההידור הסופי, הרץ בקרת איכות כוללת על ה-JSON או התיקייה המודולרית של הספר (תגיות שבורות, הערות יתומות/חסרות, איזון סוגריים `()` / `[]`, הפניות צולבות, אחידות גרשיים בביבליוגרפיה, ממלאי-מקום `›לבדיקה‹`/`[להשלמה...]`, וייצוא תור אימות):
+```powershell
+python "C:\Users\mgold\.gemini\config\plugins\academic-hebrew-scholar\skills\book-design-edition\scripts\book_qa.py" --project-dir "<PROJECT_DIR>" [--glossary "<GLOSSARY.json>"] [--export-queue "<QUEUE.json>"] --output "<QA_REPORT.md>"
+python "C:\Users\mgold\.gemini\config\plugins\academic-hebrew-scholar\skills\book-design-edition\scripts\project_ledger.py" sync --project-dir "<PROJECT_DIR>"
 ```
 
 ### 3. גיבוי HTML ובקרת איכות חזותית (Visual QA)

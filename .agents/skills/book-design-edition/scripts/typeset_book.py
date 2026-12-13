@@ -58,7 +58,100 @@ INDEX_REGEX_MAP = {
 
 
 def strip_idx_markers(text: str) -> str:
-    return IDX_RE.sub("", text)
+    text = IDX_RE.sub("", text)
+    text = re.sub(r"\{\{(?:ed|label|ref|pageref|cite):([^}]+)\}\}", lambda m: f"[{m.group(1).strip()}]" if m.group(0).startswith("{{ed:") else "", text)
+    return text
+
+
+_LATIN_CHAR = r"[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]"
+_LATIN_INNER = r"[A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF\u02BE\u02BF.,:;!?\"'“”‘’()\[\]/\-–—*]"
+_ASTERISK_PAGE_RE = re.compile(r"(?<![A-Za-z0-9\\@])\d+\*(?:\s*[–—-]\s*\d+\*?)?(?![A-Za-z0-9*])")
+
+
+def _trim_ltr_span(span: str) -> Tuple[str, str]:
+    """Splits trailing outer punctuation (periods, commas, unmatched ')'/']'/quotes) from an LTR span."""
+    core = span
+    trail = ""
+    while core:
+        last = core[-1]
+        if last in ",;:":
+            trail = last + trail
+            core = core[:-1]
+        elif last == ".":
+            # Keep period for initials/abbreviations like 'et al.' or 'pp.' if followed inside? Here it's at span end.
+            # Strip trailing sentence period unless core is single initial like 'N.'
+            if re.search(r"(?:\b[A-Za-z]|al|pp|ed|vol|no)\.$", core):
+                break
+            trail = last + trail
+            core = core[:-1]
+        elif last == ")" and core.count("(") < core.count(")"):
+            trail = last + trail
+            core = core[:-1]
+        elif last == "]" and core.count("[") < core.count("]"):
+            trail = last + trail
+            core = core[:-1]
+        elif last == '"' and core.count('"') % 2 == 1:
+            trail = last + trail
+            core = core[:-1]
+        elif last == "”" and core.count("“") < core.count("”"):
+            trail = last + trail
+            core = core[:-1]
+        else:
+            break
+    # Also strip trailing whitespace that became exposed
+    stripped = core.rstrip()
+    if len(stripped) < len(core):
+        trail = core[len(stripped):] + trail
+        core = stripped
+    return core, trail
+
+
+def _isolate_ltr_chunk(chunk: str, wrapper: str, is_latex: bool = False) -> str:
+    if not chunk:
+        return chunk
+    amp_tok = r"(?:\\&|&amp;)" if is_latex else r"&amp;"
+    word_pat = rf"(?:{_LATIN_CHAR}|\u02BE|\u02BF|\d+\*)(?:{_LATIN_INNER}|{amp_tok})*"
+    next_pat = rf"(?:[A-Za-z0-9\u00C0-\u024F\u1E00-\u1EFF\u02BE\u02BF\"“(\[]|{amp_tok})(?:{_LATIN_INNER}|{amp_tok})*"
+    span_re = re.compile(rf"(?<![A-Za-z0-9\\@])({word_pat}(?:\s+{next_pat})*)")
+
+    def _wrap(val: str) -> str:
+        if wrapper == "latex":
+            return rf"\textenglish{{{val}}}"
+        return f'<bdi dir="ltr">{val}</bdi>'
+
+    def _rep_span(m: re.Match) -> str:
+        raw = m.group(1)
+        core, trail = _trim_ltr_span(raw)
+        if not core:
+            return raw
+        return _wrap(core) + trail
+
+    out = span_re.sub(_rep_span, chunk)
+    return out
+
+
+def isolate_bidi_latex(escaped_text: str) -> str:
+    """Wraps embedded LTR Latin citations, shelfmarks, and asterisked page numbers in \\textenglish{...}."""
+    if not escaped_text or not re.search(r"[A-Za-z0-9]\*|[A-Za-z]", escaped_text):
+        return escaped_text
+    guard_re = re.compile(
+        r"(@@TOK\d+@@|\\textbackslash\{\}|\\textasciicircum\{\}|\\textasciitilde\{\}|\\[{}$%#_])"
+    )
+    parts = guard_re.split(escaped_text)
+    for i in range(0, len(parts), 2):
+        parts[i] = _isolate_ltr_chunk(parts[i], "latex", is_latex=True)
+    return "".join(parts)
+
+
+def isolate_bidi_html(escaped_html: str) -> str:
+    """Wraps embedded LTR Latin citations, shelfmarks, and asterisked page numbers in <bdi dir=\"ltr\">...</bdi>."""
+    if not escaped_html or not re.search(r"[A-Za-z0-9]\*|[A-Za-z]", escaped_html):
+        return escaped_html
+    guard_re = re.compile(r"(<[^>]+>)")
+    parts = guard_re.split(escaped_html)
+    for i in range(0, len(parts), 2):
+        parts[i] = _isolate_ltr_chunk(parts[i], "html", is_latex=False)
+    return "".join(parts)
 
 
 def collect_idx_terms(obj: Any, found: Set[str], kind: str = "idx") -> None:
@@ -79,7 +172,27 @@ def collect_idx_terms(obj: Any, found: Set[str], kind: str = "idx") -> None:
 def render_inline_html(text: str) -> str:
     escaped = html.escape(text, quote=False)
     escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
-    escaped = re.sub(r"\*(.+?)\*", r"<em>\1</em>", escaped)
+    escaped = re.sub(r"(?<![0-9])\*(?!\s)(.+?)(?<!\s)\*(?![0-9])", r"<em>\1</em>", escaped)
+    escaped = re.sub(
+        r"\{\{ed:([^}]+)\}\}",
+        lambda m: f'<span class="ed-mark">[{m.group(1).strip()}]</span>',
+        escaped,
+    )
+    escaped = re.sub(
+        r"\{\{label:([^}]+)\}\}",
+        lambda m: f'<span class="xref-anchor" id="xref-{html.escape(m.group(1).strip(), True)}"></span>',
+        escaped,
+    )
+    escaped = re.sub(
+        r"\{\{ref:([^}]+)\}\}",
+        lambda m: f'<span class="xref-ref" data-ref="{html.escape(m.group(1).strip(), True)}">[{m.group(1).strip()}]</span>',
+        escaped,
+    )
+    escaped = re.sub(
+        r"\{\{pageref:([^}]+)\}\}",
+        lambda m: f'<span class="xref-pageref" data-pageref="{html.escape(m.group(1).strip(), True)}">—</span>',
+        escaped,
+    )
     escaped = re.sub(
         r"\{\{fn:([^}]+)\}\}",
         lambda m: f'<sup class="fn-ref" data-fn="{html.escape(m.group(1), True)}">{m.group(1)}</sup>',
@@ -98,7 +211,7 @@ def render_inline_html(text: str) -> str:
         ),
         escaped,
     )
-    return escaped
+    return isolate_bidi_html(escaped)
 
 
 def split_first_word_for_halon(text_html: str) -> str:
@@ -394,6 +507,20 @@ PAGINATOR_JS = r"""
       }
     });
 
+    // Populate cross-reference page numbers ({{pageref:...}})
+    const xrefPages = {};
+    for (const st of sheets) {
+      st.sheet.querySelectorAll(".xref-anchor[id]").forEach(el => {
+        xrefPages[el.id] = st.pageNumber;
+      });
+    }
+    document.querySelectorAll(".xref-pageref[data-pageref]").forEach(el => {
+      const key = "xref-" + el.dataset.pageref;
+      if (xrefPages[key]) {
+        el.textContent = formatPageNum(xrefPages[key], pageNumMode);
+      }
+    });
+
     // Populate all 5 automatic scholarly indices (src, idx, person, place, ms)
     const idxMap = { src: {}, idx: {}, person: {}, place: {}, ms: {} };
     for (const st of sheets) {
@@ -513,11 +640,13 @@ def generate_html_book(spec: Dict[str, Any]) -> str:
     collect_idx_terms(spec, auto_ms_terms, "ms")
 
     manual_src: Dict[str, str] = spec.get("source_index") or {}
+    manual_par: Dict[str, str] = spec.get("parallel_index") or {}
     manual_subj: Dict[str, str] = spec.get("subject_index") or {}
     manual_person: Dict[str, str] = spec.get("person_index") or {}
     manual_place: Dict[str, str] = spec.get("place_index") or {}
     manual_ms: Dict[str, str] = spec.get("manuscript_index") or {}
     has_source_index = bool(manual_src or auto_src_terms)
+    has_parallel_index = bool(manual_par)
     has_subject_index = bool(manual_subj or auto_terms)
     has_person_index = bool(manual_person or auto_person_terms)
     has_place_index = bool(manual_place or auto_place_terms)
@@ -557,10 +686,18 @@ def generate_html_book(spec: Dict[str, Any]) -> str:
 
     if spec.get("introduction"):
         toc_entries.append({"id": "toc-intro", "title": spec["introduction"].get("title", "מבוא"), "level": "1"})
+    seen_parts: Set[str] = set()
     for idx, ch in enumerate(spec.get("chapters", []), start=1):
+        if ch.get("part") and ch["part"] not in seen_parts:
+            seen_parts.add(ch["part"])
+            toc_entries.append({"id": f"toc-part-{len(seen_parts)}", "title": ch["part"], "level": "0"})
         toc_entries.append({"id": f"toc-ch-{idx}", "title": ch.get("title", f"פרק {idx}"), "level": "1"})
+    for aidx, app_ch in enumerate(spec.get("appendices", []), start=1):
+        toc_entries.append({"id": f"toc-app-{aidx}", "title": app_ch.get("title", f"נספח {aidx}"), "level": "1"})
     if spec.get("source_index"):
         toc_entries.append({"id": "toc-src-idx", "title": "מפתח המקורות והמקבילות", "level": "1"})
+    if has_parallel_index:
+        toc_entries.append({"id": "toc-par-idx", "title": "מפתח המקבילות למקרא", "level": "1"})
     if has_subject_index:
         toc_entries.append({"id": "toc-subj-idx", "title": "מפתח הנושאים והמונחים", "level": "1"})
     if spec.get("bibliography"):
@@ -592,11 +729,130 @@ def generate_html_book(spec: Dict[str, Any]) -> str:
         for p in intro.get("paragraphs", []):
             staging_blocks.append(f'<p class="prose-para" data-chap-key="intro">{render_inline_html(p)}</p>')
 
+    def _emit_html_chapter_body(ch_obj: Dict[str, Any], ckey: str) -> None:
+        if style_mode == "qafih_parallel" or ch_obj.get("parallel_units"):
+            src_lang = ch_obj.get("source_script", spec.get("source_script", "judeo_arabic"))
+            src_cls = "qafih-col-src lang-ar" if src_lang == "arabic" else "qafih-col-src lang-jrb"
+            for unit in ch_obj.get("parallel_units", []):
+                if unit.get("subheading"):
+                    staging_blocks.append(
+                        f'<h3 class="sec-subheading" data-chap-key="{ckey}">{html.escape(unit["subheading"])}</h3>'
+                    )
+                u_label = unit.get("label", "")
+                lbl_prefix = f'<span class="qafih-unit-num">[{html.escape(u_label)}]</span> ' if u_label else ""
+                src_html = lbl_prefix + render_inline_html(unit.get("source", ""))
+                heb_html = lbl_prefix + render_inline_html(unit.get("translation", ""))
+                staging_blocks.append(
+                    f'<div class="qafih-parallel-row" data-chap-key="{ckey}" data-sec-label="{html.escape(u_label)}">'
+                    f'<div class="{src_cls}">{src_html}</div>'
+                    f'<div class="qafih-col-heb">{heb_html}</div>'
+                    f'</div>'
+                )
+
+        elif style_mode == "torani_tzurat_hadaf":
+            for sec in ch_obj.get("sections", []):
+                lbl = sec.get("label", "")
+                panim = render_inline_html(sec.get("text", ""))
+                rashi = render_inline_html(sec.get("rashi", ""))
+                staging_blocks.append(
+                    f'<div class="tzurat-block" data-chap-key="{ckey}" data-sec-label="{html.escape(lbl)}">'
+                    f'<div class="tzurat-panim">'
+                    + (f'<span class="tzurat-label">{html.escape(lbl)}</span> ' if lbl else "")
+                    + f'{panim}</div>'
+                    + (f'<div class="tzurat-rashi"><span class="rashi-hdr">פירוש: </span>{rashi}</div>' if rashi else "")
+                    + f'</div>'
+                )
+
+        elif is_critical and ch_obj.get("sections"):
+            for sec in ch_obj.get("sections", []):
+                if sec.get("subheading"):
+                    staging_blocks.append(
+                        f'<h3 class="sec-subheading" data-chap-key="{ckey}">{html.escape(sec["subheading"])}</h3>'
+                    )
+                lbl = sec.get("label", "")
+                txt = render_inline_html(sec.get("text", ""))
+                lbl_html = f'<div class="crit-label">{html.escape(lbl)}</div>' if lbl else ""
+                staging_blocks.append(
+                    f'<div class="critical-section" data-chap-key="{ckey}" data-sec-label="{html.escape(lbl)}">'
+                    f'{lbl_html}<div class="sec-body">{txt}</div></div>'
+                )
+
+        elif style_mode == "academic_sources" and ch_obj.get("sections"):
+            for sec in ch_obj.get("sections", []):
+                if sec.get("subheading"):
+                    staging_blocks.append(
+                        f'<h3 class="sec-subheading" data-chap-key="{ckey}">{html.escape(sec["subheading"])}</h3>'
+                    )
+                lbl = sec.get("label", "")
+                txt = render_inline_html(sec.get("text", ""))
+                staging_blocks.append(
+                    f'<div class="hanging-section" data-chap-key="{ckey}" data-sec-label="{html.escape(lbl)}">'
+                    f'<div class="sec-marker">{html.escape(lbl)}</div>'
+                    f'<div class="sec-body">{txt}</div>'
+                    f'</div>'
+                )
+
+        else:
+            all_items = ch_obj.get("sections") or [{"text": p} for p in ch_obj.get("paragraphs", [])]
+            for idx_p, item in enumerate(all_items):
+                if item.get("subheading"):
+                    staging_blocks.append(
+                        f'<h3 class="sec-subheading" data-chap-key="{ckey}">{html.escape(item["subheading"])}</h3>'
+                    )
+                lbl = item.get("label", "")
+                body_html = render_inline_html(item.get("text", ""))
+                if is_torani and (idx_p == 0 or item.get("halon", style_mode == "torani_chiddushim")):
+                    body_html = split_first_word_for_halon(body_html)
+                staging_blocks.append(
+                    f'<p class="prose-para" data-chap-key="{ckey}" data-sec-label="{html.escape(lbl)}">{body_html}</p>'
+                )
+
+        for pb in ch_obj.get("poetry_blocks", []):
+            rng = html.escape(str(pb.get("range", "")))
+            plines = "".join(f'<div class="poetry-line">{render_inline_html(ln)}</div>' for ln in pb.get("lines", []))
+            staging_blocks.append(
+                f'<div class="poetry-stanza" data-chap-key="{ckey}">'
+                f'<div class="poetry-lines">{plines}</div>'
+                f'<div class="poetry-range">{rng}</div>'
+                f'</div>'
+            )
+
+        for db in ch_obj.get("diplomatic_blocks", []):
+            d_hdr = f'<div class="diplomatic-hdr">{html.escape(db["heading"])}</div>' if db.get("heading") else ""
+            d_note = f'<div class="diplomatic-note">{render_inline_html(db["margin_note"])}</div>' if db.get("margin_note") else ""
+            d_script = db.get("script", "judeo_arabic")
+            d_cls = "lang-ar" if d_script == "arabic" else "lang-jrb"
+            start_ln = int(db.get("start_line", 1))
+            d_rows = []
+            for offset, dln in enumerate(db.get("lines", [])):
+                d_rows.append(
+                    f'<div class="diplomatic-line"><span class="diplomatic-ln">{start_ln + offset}</span>'
+                    f'<span class="diplomatic-txt {d_cls}">{render_inline_html(dln)}</span></div>'
+                )
+            staging_blocks.append(
+                f'<div class="diplomatic-block" data-chap-key="{ckey}">{d_hdr}{"".join(d_rows)}{d_note}</div>'
+            )
+
+        for sub in ch_obj.get("subsections", []):
+            if sub.get("title"):
+                staging_blocks.append(f'<h3 class="sec-subheading" data-chap-key="{ckey}">{html.escape(sub["title"])}</h3>')
+            _emit_html_chapter_body(sub, ckey)
+
+    active_parts: Set[str] = set()
     for idx, ch in enumerate(spec.get("chapters", []), start=1):
         ckey = f"ch{idx}"
         cid = f"toc-ch-{idx}"
         ch_title = ch.get("title", f"פרק {idx}")
         ch_sub = ch.get("subtitle", "")
+
+        if ch.get("part") and ch["part"] not in active_parts:
+            active_parts.add(ch["part"])
+            pid = f"toc-part-{len(active_parts)}"
+            staging_blocks.append(
+                f'<div data-kind="chapter-start" data-start-odd="true" data-single-col="true" '
+                f'data-toc-id="{pid}" data-chapter-title="{html.escape(ch["part"], True)}">'
+                f'<div class="part-divider"><h2 class="part-title">{html.escape(ch["part"])}</h2></div></div>'
+            )
 
         for fid, ftxt in ch.get("footnotes", {}).items():
             footnotes_map[f"{ckey}::{fid}"] = render_inline_html(ftxt)
@@ -618,82 +874,7 @@ def generate_html_book(spec: Dict[str, Any]) -> str:
         if ch.get("intro_paragraphs"):
             staging_blocks.append('<div class="asterism">* &nbsp; * &nbsp; *</div>')
 
-        if style_mode == "qafih_parallel" or ch.get("parallel_units"):
-            src_lang = ch.get("source_script", spec.get("source_script", "judeo_arabic"))
-            src_cls = "qafih-col-src lang-ar" if src_lang == "arabic" else "qafih-col-src lang-jrb"
-            for unit in ch.get("parallel_units", []):
-                if unit.get("subheading"):
-                    staging_blocks.append(
-                        f'<h3 class="sec-subheading" data-chap-key="{ckey}">{html.escape(unit["subheading"])}</h3>'
-                    )
-                u_label = unit.get("label", "")
-                lbl_prefix = f'<span class="qafih-unit-num">[{html.escape(u_label)}]</span> ' if u_label else ""
-                src_html = lbl_prefix + render_inline_html(unit.get("source", ""))
-                heb_html = lbl_prefix + render_inline_html(unit.get("translation", ""))
-                staging_blocks.append(
-                    f'<div class="qafih-parallel-row" data-chap-key="{ckey}" data-sec-label="{html.escape(u_label)}">'
-                    f'<div class="{src_cls}">{src_html}</div>'
-                    f'<div class="qafih-col-heb">{heb_html}</div>'
-                    f'</div>'
-                )
-
-        elif style_mode == "torani_tzurat_hadaf":
-            for sec in ch.get("sections", []):
-                lbl = sec.get("label", "")
-                panim = render_inline_html(sec.get("text", ""))
-                rashi = render_inline_html(sec.get("rashi", ""))
-                staging_blocks.append(
-                    f'<div class="tzurat-block" data-chap-key="{ckey}" data-sec-label="{html.escape(lbl)}">'
-                    f'<div class="tzurat-panim">'
-                    + (f'<span class="tzurat-label">{html.escape(lbl)}</span> ' if lbl else "")
-                    + f'{panim}</div>'
-                    + (f'<div class="tzurat-rashi"><span class="rashi-hdr">פירוש: </span>{rashi}</div>' if rashi else "")
-                    + f'</div>'
-                )
-
-        elif is_critical and ch.get("sections"):
-            for sec in ch.get("sections", []):
-                if sec.get("subheading"):
-                    staging_blocks.append(
-                        f'<h3 class="sec-subheading" data-chap-key="{ckey}">{html.escape(sec["subheading"])}</h3>'
-                    )
-                lbl = sec.get("label", "")
-                txt = render_inline_html(sec.get("text", ""))
-                lbl_html = f'<div class="crit-label">{html.escape(lbl)}</div>' if lbl else ""
-                staging_blocks.append(
-                    f'<div class="critical-section" data-chap-key="{ckey}" data-sec-label="{html.escape(lbl)}">'
-                    f'{lbl_html}<div class="sec-body">{txt}</div></div>'
-                )
-
-        elif style_mode == "academic_sources" and ch.get("sections"):
-            for sec in ch.get("sections", []):
-                if sec.get("subheading"):
-                    staging_blocks.append(
-                        f'<h3 class="sec-subheading" data-chap-key="{ckey}">{html.escape(sec["subheading"])}</h3>'
-                    )
-                lbl = sec.get("label", "")
-                txt = render_inline_html(sec.get("text", ""))
-                staging_blocks.append(
-                    f'<div class="hanging-section" data-chap-key="{ckey}" data-sec-label="{html.escape(lbl)}">'
-                    f'<div class="sec-marker">{html.escape(lbl)}</div>'
-                    f'<div class="sec-body">{txt}</div>'
-                    f'</div>'
-                )
-
-        else:
-            all_items = ch.get("sections") or [{"text": p} for p in ch.get("paragraphs", [])]
-            for idx_p, item in enumerate(all_items):
-                if item.get("subheading"):
-                    staging_blocks.append(
-                        f'<h3 class="sec-subheading" data-chap-key="{ckey}">{html.escape(item["subheading"])}</h3>'
-                    )
-                lbl = item.get("label", "")
-                body_html = render_inline_html(item.get("text", ""))
-                if is_torani and (idx_p == 0 or item.get("halon", style_mode == "torani_chiddushim")):
-                    body_html = split_first_word_for_halon(body_html)
-                staging_blocks.append(
-                    f'<p class="prose-para" data-chap-key="{ckey}" data-sec-label="{html.escape(lbl)}">{body_html}</p>'
-                )
+        _emit_html_chapter_body(ch, ckey)
 
         for tbl in ch.get("tables", []):
             caption = tbl.get("caption", "")
@@ -733,6 +914,21 @@ def generate_html_book(spec: Dict[str, Any]) -> str:
                 + f'<tbody>{"".join(body_rows_html)}</tbody></table></div>'
             )
 
+    for aidx, app_ch in enumerate(spec.get("appendices", []), start=1):
+        akey = f"app{aidx}"
+        aid_toc = f"toc-app-{aidx}"
+        app_title = app_ch.get("title", f"נספח {aidx}")
+        for fid, ftxt in app_ch.get("footnotes", {}).items():
+            footnotes_map[f"{akey}::{fid}"] = render_inline_html(ftxt)
+        for aid_m, atxt in app_ch.get("apparatus", {}).items():
+            apparatus_map[f"{akey}::{aid_m}"] = render_inline_html(atxt)
+        staging_blocks.append(
+            f'<div data-kind="chapter-start" data-start-odd="false" data-single-col="true" '
+            f'data-toc-id="{aid_toc}" data-chapter-title="{html.escape(app_title, True)}">'
+            f'<div class="chapter-opener"><h2 class="ch-main-title">{html.escape(app_title)}</h2><div class="ch-rule"></div></div></div>'
+        )
+        _emit_html_chapter_body(app_ch, akey)
+
     def _append_html_index(
         kind: str,
         toc_id: str,
@@ -762,6 +958,25 @@ def generate_html_book(spec: Dict[str, Any]) -> str:
 
     if has_source_index:
         _append_html_index("src", "toc-src-idx", "מפתח המקורות", "מפתח המקורות והמקבילות", manual_src, auto_src_terms, start_odd=True, canonical=True)
+    if has_parallel_index:
+        ordered_par = sorted(manual_par.keys(), key=canonical_source_sort_key)
+        staging_blocks.append(
+            '<div data-kind="chapter-start" data-start-odd="false" data-single-col="true" data-toc-id="toc-par-idx" data-chapter-title="מפתח המקבילות למקרא">'
+            '<div class="chapter-opener"><h2 class="ch-main-title">מפתח המקבילות למקרא</h2><div class="ch-rule"></div></div></div>'
+        )
+        par_items = []
+        last_bk = None
+        for cit in ordered_par:
+            bk = cit.split()[0] if cit.split() else ""
+            if bk != last_bk:
+                last_bk = bk
+                par_items.append(f'<div class="idx-book-hdr">{html.escape(bk)}</div>')
+            val = manual_par[cit]
+            ref_str = "; ".join(str(x) for x in val) if isinstance(val, list) else str(val)
+            par_items.append(
+                f'<div class="idx-entry"><strong>{html.escape(cit)}</strong> — {isolate_bidi_html(html.escape(ref_str))}</div>'
+            )
+        staging_blocks.append(f'<div class="two-col-index">{"".join(par_items)}</div>')
     if has_subject_index:
         _append_html_index("idx", "toc-subj-idx", "מפתח הנושאים והמונחים", "מפתח הנושאים והמונחים", manual_subj, auto_terms)
     if has_person_index:
@@ -1068,7 +1283,23 @@ def generate_html_book(spec: Dict[str, Any]) -> str:
   table.booktabs tbody td {{ padding: 1.4mm 2mm; vertical-align: top; }}
 
   .two-col-index {{ column-count: 2; column-gap: 6.5mm; font-size: 9.2pt; line-height: 1.34; }}
-  .idx-entry {{ padding-right: 4mm; text-indent: -4mm; margin-bottom: 1.3mm; }}
+  .idx-entry {{ padding-right: 4mm; text-indent: -4mm; margin-bottom: 1.3mm; break-inside: avoid; }}
+  .idx-book-hdr {{ font-weight: bold; text-align: center; margin: 2.5mm 0 1.2mm; break-after: avoid; }}
+  .part-divider {{ margin-top: 62mm; text-align: center; }}
+  .part-title {{ font-size: 20pt; font-weight: bold; }}
+  .ed-mark {{ font-size: 0.82em; color: #555; }}
+  .poetry-stanza {{ display: grid; grid-template-columns: 1fr 14mm; column-gap: 3mm; margin: 0 0 3.2mm; align-items: start; break-inside: avoid; }}
+  .poetry-lines {{ text-align: right; line-height: 1.44; }}
+  .poetry-line {{ padding-right: 4mm; text-indent: -4mm; }}
+  .poetry-range {{ text-align: left; font-weight: bold; font-size: 9pt; color: #333; }}
+  .diplomatic-block {{ margin: 3mm 0 4mm; }}
+  .diplomatic-hdr {{ font-weight: bold; margin: 2.5mm 0 1.5mm; }}
+  .diplomatic-line {{ display: grid; grid-template-columns: 9mm 1fr; column-gap: 2.5mm; line-height: 1.42; }}
+  .diplomatic-ln {{ font-size: 8.2pt; color: #666; text-align: left; }}
+  .diplomatic-txt {{ text-align: right; }}
+  .diplomatic-note {{ font-size: 9.2pt; color: #333; margin-top: 1.5mm; }}
+  .toc-row.level-0 {{ justify-content: center; margin: 3mm 0 1.8mm; }}
+  .toc-row.level-0 .toc-dots, .toc-row.level-0 .toc-pnum {{ display: none; }}
   .bib-entry {{ font-size: 9.5pt; line-height: 1.36; margin-bottom: 2mm; }}
   .bib-rtl {{ padding-right: 6mm; text-indent: -6mm; direction: rtl; text-align: right; }}
   .bib-ltr {{ padding-left: 6mm; text-indent: -6mm; direction: ltr; text-align: left; font-family: "{latin_font}", "Times New Roman", serif; }}
@@ -1141,7 +1372,7 @@ def generate_docx_book(spec: Dict[str, Any], out_path: Path) -> None:
     def runs_from_markup(text: str, chap_fns: Dict[str, str], chap_apps: Dict[str, str], font_override: Optional[str] = None, size_hp: int = 22) -> str:
         rfont = font_override or main_font
         tokens = re.split(
-            r"(\{\{fn:[^}]+\}\}|\{\{app:[^}]+\}\}|\{\{(?:idx|src|person|place|ms):[^}]+\}\}|\*\*[^*]+\*\*)",
+            r"(\{\{fn:[^}]+\}\}|\{\{app:[^}]+\}\}|\{\{(?:idx|src|person|place|ms|ed|label|ref|pageref):[^}]+\}\}|\*\*[^*]+\*\*)",
             text,
         )
         out_runs: List[str] = []
@@ -1151,8 +1382,21 @@ def generate_docx_book(spec: Dict[str, Any], out_path: Path) -> None:
             m_fn = re.match(r"^\{\{fn:([^}]+)\}\}$", tok)
             m_ap = re.match(r"^\{\{app:([^}]+)\}\}$", tok)
             m_ix = re.match(r"^\{\{(idx|src|person|place|ms):([^}]+)\}\}$", tok)
+            m_ed = re.match(r"^\{\{ed:([^}]+)\}\}$", tok)
+            m_xr = re.match(r"^\{\{(label|ref|pageref):([^}]+)\}\}$", tok)
             if m_ix:
                 out_runs.append(make_xe_field(m_ix.group(1), m_ix.group(2).strip()))
+            elif m_ed:
+                out_runs.append(
+                    f'<w:r><w:rPr><w:rFonts w:ascii="{_xml_esc(rfont)}" w:hAnsi="{_xml_esc(rfont)}" w:cs="{_xml_esc(rfont)}"/>'
+                    f'<w:sz w:val="{max(16, size_hp - 3)}"/><w:szCs w:val="{max(16, size_hp - 3)}"/><w:color w:val="555555"/><w:rtl/></w:rPr>'
+                    f'<w:t xml:space="preserve">[{_xml_esc(m_ed.group(1).strip())}]</w:t></w:r>'
+                )
+            elif m_xr:
+                if m_xr.group(1) != "label":
+                    out_runs.append(
+                        f'<w:r><w:rPr><w:rtl/></w:rPr><w:t xml:space="preserve">[{_xml_esc(m_xr.group(2).strip())}]</w:t></w:r>'
+                    )
             elif m_fn:
                 fid = m_fn.group(1)
                 wid = register_fn(chap_fns.get(fid, f"[הערה {fid}]"))
@@ -1458,6 +1702,9 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
     is_chiddushim = style_mode == "torani_chiddushim"
     is_rashi = style_mode == "torani_tzurat_hadaf"
 
+    page_w = spec.get("page_width_mm", 170)
+    page_h = spec.get("page_height_mm", 240)
+
     # Scan for which automatic indices are used in the spec
     raw_blob = json.dumps(spec, ensure_ascii=False)
     has_subj_idx = bool(SUBJ_IDX_RE.search(raw_blob))
@@ -1466,10 +1713,9 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
     has_place_idx = bool(PLACE_IDX_RE.search(raw_blob))
     has_ms_idx = bool(MS_IDX_RE.search(raw_blob))
 
-    def tex_inline(s: str, fns: Dict[str, str], apps: Dict[str, str]) -> str:
+    def _tex_format_fragment(s: str, fns: Dict[str, str], apps: Dict[str, str], allow_notes: bool = True) -> str:
         if not s:
             return ""
-        # Protect our {{...}} tokens before escaping braces
         tokens: List[Tuple[str, str]] = []
 
         def _stash(val: str) -> str:
@@ -1492,20 +1738,31 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
         def _rep_ms(m: re.Match) -> str:
             return _stash(rf"\index[ms]{{{_tex_esc(m.group(1).strip())}}}")
 
+        def _rep_ed(m: re.Match) -> str:
+            return _stash(rf"\edmark{{{_tex_esc(m.group(1).strip())}}}")
+
+        def _rep_label(m: re.Match) -> str:
+            safe = re.sub(r"[^A-Za-z0-9_:-]", "_", m.group(1).strip())
+            return _stash(rf"\label{{{safe}}}")
+
+        def _rep_ref(m: re.Match) -> str:
+            safe = re.sub(r"[^A-Za-z0-9_:-]", "_", m.group(1).strip())
+            return _stash(rf"\ref{{{safe}}}")
+
+        def _rep_pageref(m: re.Match) -> str:
+            safe = re.sub(r"[^A-Za-z0-9_:-]", "_", m.group(1).strip())
+            return _stash(rf"\pageref{{{safe}}}")
+
         def _rep_fn(m: re.Match) -> str:
             fid = m.group(1)
-            body = _tex_esc(strip_idx_markers(fns.get(fid, "")))
-            body = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", body)
-            body = re.sub(r"\*(.+?)\*", r"\\textit{\1}", body)
+            body = _tex_format_fragment(strip_idx_markers(fns.get(fid, "")), fns, apps, allow_notes=False)
             if is_critical:
                 return _stash(rf"\footnoteB{{{body}}}")
             return _stash(rf"\footnote{{{body}}}")
 
         def _rep_app(m: re.Match) -> str:
             aid = m.group(1)
-            body = _tex_esc(strip_idx_markers(apps.get(aid, "")))
-            body = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", body)
-            body = re.sub(r"\*(.+?)\*", r"\\textit{\1}", body)
+            body = _tex_format_fragment(strip_idx_markers(apps.get(aid, "")), fns, apps, allow_notes=False)
             if is_critical:
                 return _stash(rf"\footnoteA{{{body}}}")
             return _stash(rf"\footnote{{[נוסח {_tex_esc(aid)}] {body}}}")
@@ -1515,22 +1772,34 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
         tmp = PERSON_IDX_RE.sub(_rep_pers, tmp)
         tmp = PLACE_IDX_RE.sub(_rep_place, tmp)
         tmp = MS_IDX_RE.sub(_rep_ms, tmp)
-        tmp = re.sub(r"\{\{fn:([^}]+)\}\}", _rep_fn, tmp)
-        tmp = re.sub(r"\{\{app:([^}]+)\}\}", _rep_app, tmp)
+        tmp = re.sub(r"\{\{ed:([^}]+)\}\}", _rep_ed, tmp)
+        tmp = re.sub(r"\{\{label:([^}]+)\}\}", _rep_label, tmp)
+        tmp = re.sub(r"\{\{ref:([^}]+)\}\}", _rep_ref, tmp)
+        tmp = re.sub(r"\{\{pageref:([^}]+)\}\}", _rep_pageref, tmp)
+        if allow_notes:
+            tmp = re.sub(r"\{\{fn:([^}]+)\}\}", _rep_fn, tmp)
+            tmp = re.sub(r"\{\{app:([^}]+)\}\}", _rep_app, tmp)
 
         esc = _tex_esc(tmp)
+        esc = isolate_bidi_latex(esc)
         esc = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", esc)
-        esc = re.sub(r"\*(.+?)\*", r"\\textit{\1}", esc)
+        esc = re.sub(r"(?<![0-9])\*(?!\s)(.+?)(?<!\s)\*(?![0-9])", r"\\textit{\1}", esc)
         for key, val in tokens:
             esc = esc.replace(key, val)
         return esc
 
+    def tex_inline(s: str, fns: Dict[str, str], apps: Dict[str, str]) -> str:
+        return _tex_format_fragment(s, fns, apps, allow_notes=True)
+
     lines = [
         "% !TEX program = xelatex",
         r"\documentclass[11pt,twoside,openany]{book}",
-        r"\usepackage[paperwidth=170mm,paperheight=240mm,inner=22mm,outer=18mm,top=22mm,bottom=24mm]{geometry}",
+        rf"\usepackage[paperwidth={page_w}mm,paperheight={page_h}mm,inner=22mm,outer=18mm,top=22mm,bottom=24mm]{{geometry}}",
         r"\usepackage{iftex}",
         r"\usepackage{fontspec}",
+        r"\usepackage[unicode,hidelinks,bookmarks=true,bookmarksopen=false]{hyperref}",
+        r"\usepackage{bookmark}",
+        rf"\hypersetup{{pdftitle={{{title}}},pdfauthor={{{author}}}}}",
         r"\usepackage{polyglossia}",
         r"\usepackage{paracol}",
         r"\usepackage{multicol}",
@@ -1539,6 +1808,7 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
         r"\usepackage{titlesec}",
         r"\usepackage{setspace}",
         r"\usepackage{xcolor}",
+        r"\usepackage{needspace}",
         r"\usepackage{imakeidx}",
         r"\ifluatex\usepackage{microtype}\fi",
     ]
@@ -1556,15 +1826,18 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
         r"\setotherlanguage{english}",
         rf"\newfontfamily\hebrewfont[Script=Hebrew]{{{main_font}}}",
         rf"\newfontfamily\hebrewfontsf[Script=Hebrew]{{{main_font}}}",
-        rf"\newfontfamily\arabicfont[Script=Arabic,Scale=1.12]{{{arabic_font}}}",
-        rf"\newfontfamily\jafont[Script=Hebrew,Scale=1.02]{{{judeo_arabic_font}}}",
-        rf"\newfontfamily\rashifont[Script=Hebrew,Scale=0.95]{{{rashi_font}}}",
+        rf"\IfFontExistsTF{{{arabic_font}}}{{\newfontfamily\arabicfont[Script=Arabic,Scale=1.12]{{{arabic_font}}}}}{{\IfFontExistsTF{{Amiri}}{{\newfontfamily\arabicfont[Script=Arabic,Scale=1.12]{{Amiri}}}}{{\newfontfamily\arabicfont[Script=Arabic]{{DejaVu Sans}}}}}}",
+        rf"\IfFontExistsTF{{{judeo_arabic_font}}}{{\newfontfamily\jafont[Script=Hebrew,Scale=1.02]{{{judeo_arabic_font}}}}}{{\IfFontExistsTF{{Ezra SIL SR}}{{\newfontfamily\jafont[Script=Hebrew,Scale=1.02]{{Ezra SIL SR}}}}{{\IfFontExistsTF{{SBL Hebrew}}{{\newfontfamily\jafont[Script=Hebrew,Scale=1.02]{{SBL Hebrew}}}}{{\newfontfamily\jafont[Script=Hebrew,Scale=1.02]{{{main_font}}}}}}}}}",
+        rf"\IfFontExistsTF{{{rashi_font}}}{{\newfontfamily\rashifont[Script=Hebrew,Scale=0.95]{{{rashi_font}}}}}{{\IfFontExistsTF{{Guttman Rashi}}{{\newfontfamily\rashifont[Script=Hebrew,Scale=0.95]{{Guttman Rashi}}}}{{\newfontfamily\rashifont[Script=Hebrew,Scale=0.95]{{{main_font}}}}}}}",
         r"\setstretch{1.18}",
         r"\footnotelayout{m}",
         r"\setlength{\columnsep}{7mm}",
         r"\setlength{\columnseprule}{0.4pt}",
         r"\titleformat{\chapter}[display]{\centering\Large\bfseries}{}{0pt}{}[\vspace{2mm}\rule{0.35\textwidth}{0.5pt}]",
         r"\titlespacing*{\chapter}{0pt}{-10pt}{16pt}",
+        r"\titleformat{\section}[block]{\centering\large\bfseries}{}{0pt}{}",
+        r"\titlespacing*{\section}{0pt}{12pt}{6pt}",
+        r"\newcommand{\edmark}[1]{{\footnotesize\textcolor{black!65}{[#1]}}}",
         r"\pagestyle{fancy}",
         r"\fancyhf{}",
         rf"\fancyhead[CE]{{\small\itshape {title}}}",
@@ -1646,24 +1919,12 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
             for p in sub.get("paragraphs", []):
                 lines.append(tex_inline(p, ifns, iapps) + "\n")
 
-    # --- MAIN MATTER ---
-    lines.append(r"\mainmatter")
-    for idx, ch in enumerate(spec.get("chapters", []), start=1):
-        cfns = ch.get("footnotes", {})
-        capps = ch.get("apparatus", {})
-        ch_title = _tex_esc(ch.get("title", f"פרק {to_gematria(idx)}"))
-        lines.append(rf"\chapter{{{ch_title}}}")
-        if ch.get("subtitle"):
-            lines.append(rf"\begin{{center}}\large\itshape {_tex_esc(ch['subtitle'])}\end{{center}}\vspace{{4mm}}")
-
-        for ip in ch.get("intro_paragraphs", []):
-            lines.append(tex_inline(ip, cfns, capps) + "\n")
-
-        if style_mode == "qafih_parallel" or ch.get("parallel_units"):
-            src_script = ch.get("source_script", spec.get("source_script", "judeo_arabic"))
+    def _emit_tex_chapter_body(ch_obj: Dict[str, Any], cfns: Dict[str, str], capps: Dict[str, str]) -> None:
+        if style_mode == "qafih_parallel" or ch_obj.get("parallel_units"):
+            src_script = ch_obj.get("source_script", spec.get("source_script", "judeo_arabic"))
             is_ar = src_script == "arabic"
             lines.append(r"\begin{paracol}{2}")
-            for unit in ch.get("parallel_units", []):
+            for unit in ch_obj.get("parallel_units", []):
                 src_txt = tex_inline(unit.get("source", ""), cfns, capps)
                 heb_txt = tex_inline(unit.get("translation", ""), cfns, capps)
                 if is_ar:
@@ -1674,8 +1935,8 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
                 lines.append(heb_txt)
                 lines.append(r"\switchcolumn*")
             lines.append(r"\end{paracol}")
-        elif is_rashi and ch.get("tzurat_units"):
-            for unit in ch.get("tzurat_units", []):
+        elif is_rashi and ch_obj.get("tzurat_units"):
+            for unit in ch_obj.get("tzurat_units", []):
                 if unit.get("main_text"):
                     lines.append(r"\begin{quote}\large " + tex_inline(unit["main_text"], cfns, capps) + r"\end{quote}")
                 if unit.get("rashi_commentary"):
@@ -1685,14 +1946,82 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
                 lines.append(r"\begin{multicols}{2}")
             if is_critical:
                 lines.append(r"\begin{linenumbers}")
-            items = ch.get("sections") or [{"text": p} for p in ch.get("paragraphs", [])]
+            items = ch_obj.get("sections") or [{"text": p} for p in ch_obj.get("paragraphs", [])]
             for it in items:
+                if it.get("subheading"):
+                    sub_t = _tex_esc(it["subheading"])
+                    lines.append(rf"\phantomsection\section*{{{sub_t}}}\addcontentsline{{toc}}{{section}}{{{sub_t}}}")
                 lbl = rf"\textbf{{{_tex_esc(it['label'])}}} " if it.get("label") else ""
                 lines.append(lbl + tex_inline(it.get("text", ""), cfns, capps) + "\n")
             if is_critical:
                 lines.append(r"\end{linenumbers}")
             if is_chiddushim:
                 lines.append(r"\end{multicols}")
+
+        for pb in ch_obj.get("poetry_blocks", []):
+            rng = _tex_esc(str(pb.get("range", "")))
+            plines = [tex_inline(ln, cfns, capps) for ln in pb.get("lines", [])]
+            if not plines:
+                continue
+            lines.append(r"\needspace{3\baselineskip}")
+            lines.append(r"\noindent\begin{minipage}[t]{0.84\textwidth}\begin{flushright}")
+            lines.append(" \\\\\n".join(plines))
+            lines.append(r"\end{flushright}\end{minipage}\hfill")
+            lines.append(rf"\begin{{minipage}}[t]{{0.12\textwidth}}\vspace{{0pt}}\begin{{flushleft}}\small\textbf{{\textenglish{{{rng}}}}}\end{{flushleft}}\end{{minipage}}\par\medskip")
+
+        for db in ch_obj.get("diplomatic_blocks", []):
+            if db.get("heading"):
+                lines.append(rf"\needspace{{4\baselineskip}}\medskip\noindent\textbf{{{_tex_esc(db['heading'])}}}\par\smallskip")
+            d_script = db.get("script", "judeo_arabic")
+            start_ln = int(db.get("start_line", 1))
+            if d_script == "arabic":
+                lines.append(r"\begin{arabic}")
+            else:
+                lines.append(r"{\jafont")
+            for offset, dln in enumerate(db.get("lines", [])):
+                lno = start_ln + offset
+                lines.append(
+                    rf"\noindent\hangindent=10mm\hangafter=1\makebox[8mm][r]{{\footnotesize\textcolor{{black!60}}{{{lno}}}}}\hspace{{2mm}}{tex_inline(dln, cfns, capps)}\par"
+                )
+            if d_script == "arabic":
+                lines.append(r"\end{arabic}")
+            else:
+                lines.append(r"}")
+            if db.get("margin_note"):
+                lines.append(rf"\smallskip\noindent{{\small {tex_inline(db['margin_note'], cfns, capps)}}}\par\medskip")
+
+        for sub in ch_obj.get("subsections", []):
+            sub_title = _tex_esc(sub.get("title", ""))
+            if sub_title:
+                lines.append(rf"\phantomsection\section*{{{sub_title}}}\addcontentsline{{toc}}{{section}}{{{sub_title}}}")
+            _emit_tex_chapter_body(sub, cfns, capps)
+
+    # --- MAIN MATTER ---
+    lines.append(r"\mainmatter")
+    seen_tex_parts: Set[str] = set()
+    for idx, ch in enumerate(spec.get("chapters", []), start=1):
+        cfns = ch.get("footnotes", {})
+        capps = ch.get("apparatus", {})
+        if ch.get("part") and ch["part"] not in seen_tex_parts:
+            seen_tex_parts.add(ch["part"])
+            part_t = _tex_esc(ch["part"])
+            lines.extend([
+                r"\clearpage",
+                r"\thispagestyle{empty}",
+                r"\phantomsection",
+                rf"\addcontentsline{{toc}}{{part}}{{{part_t}}}",
+                rf"\vspace*{{\fill}}\begin{{center}}{{\Huge\bfseries {part_t}\par}}\end{{center}}\vspace*{{\fill}}",
+                r"\clearpage",
+            ])
+        ch_title = _tex_esc(ch.get("title", f"פרק {to_gematria(idx)}"))
+        lines.append(rf"\chapter{{{ch_title}}}")
+        if ch.get("subtitle"):
+            lines.append(rf"\begin{{center}}\large\itshape {tex_inline(ch['subtitle'], cfns, capps)}\end{{center}}\vspace{{4mm}}")
+
+        for ip in ch.get("intro_paragraphs", []):
+            lines.append(tex_inline(ip, cfns, capps) + "\n")
+
+        _emit_tex_chapter_body(ch, cfns, capps)
 
         for syn in ch.get("synoptic_tables", []):
             cols = syn.get("columns", [])
@@ -1724,11 +2053,26 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
     # --- BACK MATTER ---
     lines.append(r"\backmatter")
 
+    # Appendices
+    for aidx, app_ch in enumerate(spec.get("appendices", []), start=1):
+        afns = app_ch.get("footnotes", {})
+        aapps = app_ch.get("apparatus", {})
+        app_t = _tex_esc(app_ch.get("title", f"נספח {to_gematria(aidx)}"))
+        lines.append(rf"\chapter*{{{app_t}}}")
+        lines.append(rf"\addcontentsline{{toc}}{{chapter}}{{{app_t}}}")
+        lines.append(rf"\markboth{{{app_t}}}{{{app_t}}}")
+        if app_ch.get("subtitle"):
+            lines.append(rf"\begin{{center}}\large\itshape {tex_inline(app_ch['subtitle'], afns, aapps)}\end{{center}}\vspace{{4mm}}")
+        for ip in app_ch.get("intro_paragraphs", []):
+            lines.append(tex_inline(ip, afns, aapps) + "\n")
+        _emit_tex_chapter_body(app_ch, afns, aapps)
+
     # Canonical Source Index (grouped by corpus)
     src_index = spec.get("source_index")
     if src_index:
         lines.append(r"\chapter*{מפתח המקורות}")
         lines.append(r"\addcontentsline{toc}{chapter}{מפתח המקורות}")
+        lines.append(r"\markboth{מפתח המקורות}{מפתח המקורות}")
         lines.append(r"\begin{multicols}{2}\small")
         if isinstance(src_index, dict):
             sorted_entries = sorted(src_index.items(), key=lambda kv: canonical_source_sort_key(kv[0]))
@@ -1739,12 +2083,31 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
             corp = classify_source_corpus(cit)
             if corp != current_corpus:
                 current_corpus = corp
-                lines.append(rf"\medskip\noindent\textbf{{{_tex_esc(corp)}}}\par\smallskip")
+                lines.append(rf"\needspace{{3\baselineskip}}\medskip\noindent\textbf{{{_tex_esc(corp)}}}\par\smallskip")
             ref_str = ", ".join(str(r) for r in refs) if isinstance(refs, list) else str(refs)
             if ref_str:
-                lines.append(rf"\noindent {_tex_esc(cit)} \dotfill\ {_tex_esc(ref_str)}\par")
+                lines.append(rf"\needspace{{2\baselineskip}}\noindent {_tex_esc(cit)} \dotfill\ {isolate_bidi_latex(_tex_esc(ref_str))}\par")
             else:
                 lines.append(rf"\noindent {_tex_esc(cit)}\par")
+        lines.append(r"\end{multicols}")
+
+    # Biblical Parallels Index (verse — parallel refs)
+    par_index = spec.get("parallel_index")
+    if par_index and isinstance(par_index, dict):
+        lines.append(r"\chapter*{מפתח המקבילות למקרא}")
+        lines.append(r"\addcontentsline{toc}{chapter}{מפתח המקבילות למקרא}")
+        lines.append(r"\markboth{מפתח המקבילות למקרא}{מפתח המקבילות למקרא}")
+        lines.append(r"\begin{multicols}{2}\small")
+        last_bk = None
+        for cit, refs in sorted(par_index.items(), key=lambda kv: canonical_source_sort_key(kv[0])):
+            bk = cit.split()[0] if cit.split() else ""
+            if bk != last_bk:
+                last_bk = bk
+                lines.append(rf"\needspace{{3\baselineskip}}\medskip\begin{{center}}\textbf{{{_tex_esc(bk)}}}\end{{center}}\smallskip")
+            ref_str = "; ".join(str(r) for r in refs) if isinstance(refs, list) else str(refs)
+            lines.append(
+                rf"\needspace{{2\baselineskip}}\noindent\hangindent=1.2em\hangafter=1 \textbf{{{_tex_esc(cit)}}} — {isolate_bidi_latex(_tex_esc(ref_str))}\par"
+            )
         lines.append(r"\end{multicols}")
 
     # Static Subject Index (if provided manually alongside or instead of {{idx:...}})
@@ -1752,11 +2115,12 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
     if subj_index and not has_subj_idx:
         lines.append(r"\chapter*{מפתח העניינים והמונחים}")
         lines.append(r"\addcontentsline{toc}{chapter}{מפתח העניינים והמונחים}")
+        lines.append(r"\markboth{מפתח העניינים והמונחים}{מפתח העניינים והמונחים}")
         lines.append(r"\begin{multicols}{2}\small")
         items_s = sorted(subj_index.items(), key=lambda kv: kv[0]) if isinstance(subj_index, dict) else [(str(x), "") for x in sorted(subj_index)]
         for term, refs in items_s:
             ref_str = ", ".join(str(r) for r in refs) if isinstance(refs, list) else str(refs)
-            lines.append(rf"\noindent {_tex_esc(term)}" + (rf" \dotfill\ {_tex_esc(ref_str)}" if ref_str else "") + r"\par")
+            lines.append(rf"\noindent {_tex_esc(term)}" + (rf" \dotfill\ {isolate_bidi_latex(_tex_esc(ref_str))}" if ref_str else "") + r"\par")
         lines.append(r"\end{multicols}")
 
     # Automatic imakeidx indices
@@ -1776,20 +2140,24 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
     if bib:
         lines.append(r"\chapter*{ביבליוגרפיה נבחרת}")
         lines.append(r"\addcontentsline{toc}{chapter}{ביבליוגרפיה נבחרת}")
+        lines.append(r"\markboth{ביבליוגרפיה נבחרת}{ביבליוגרפיה נבחרת}")
         heb_bib = bib.get("hebrew", []) if isinstance(bib, dict) else bib
         for_bib = bib.get("foreign", []) if isinstance(bib, dict) else []
         if heb_bib:
             lines.append(r"\section*{מקורות ומחקרים בעברית}")
             lines.append(r"\begin{list}{}{\setlength{\leftmargin}{0mm}\setlength{\rightmargin}{6mm}\setlength{\itemindent}{-6mm}}")
             for entry in heb_bib:
-                lines.append(rf"\item {_tex_esc(entry)}")
+                lines.append(rf"\item {tex_inline(entry, {}, {})}")
             lines.append(r"\end{list}")
         if for_bib:
             lines.append(r"\section*{מחקרים בלועזית}")
             lines.append(r"\begin{english}")
             lines.append(r"\begin{list}{}{\setlength{\leftmargin}{6mm}\setlength{\rightmargin}{0mm}\setlength{\itemindent}{-6mm}}")
             for entry in for_bib:
-                lines.append(rf"\item {_tex_esc(entry)}")
+                esc_e = _tex_esc(entry)
+                esc_e = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", esc_e)
+                esc_e = re.sub(r"\*(.+?)\*", r"\\textit{\1}", esc_e)
+                lines.append(rf"\item {esc_e}")
             lines.append(r"\end{list}")
             lines.append(r"\end{english}")
 
@@ -1827,6 +2195,12 @@ def generate_typst_book(spec: Dict[str, Any]) -> str:
             tokens.append((k, v))
             return k
 
+        s = re.sub(
+            r"\{\{ed:([^}]+)\}\}",
+            lambda m: _stash(f"#text(size: 0.82em, fill: luma(90))[[{_typst_esc(m.group(1).strip())}]]"),
+            s,
+        )
+        s = re.sub(r"\{\{(?:label|ref|pageref):([^}]+)\}\}", lambda m: "" if m.group(0).startswith("{{label:") else _typst_esc(m.group(1)), s)
         s = re.sub(
             r"\{\{fn:([^}]+)\}\}",
             lambda m: _stash(f"#footnote[{_typst_esc(strip_idx_markers(fns.get(m.group(1), '')))}]"),
@@ -2078,6 +2452,17 @@ def compile_latex_to_pdf(tex_path: Path, pdf_path: Path) -> None:
         raise RuntimeError(f"Expected LaTeX PDF not found at {pdf_path}")
 
 
+def compile_weasyprint_to_pdf(html_path: Path, pdf_path: Path) -> None:
+    try:
+        import weasyprint  # type: ignore
+    except ImportError as exc:
+        raise RuntimeError(
+            "WeasyPrint is not installed in this Python environment. Install via `pip install weasyprint` or use `--engine latex` / `--engine html`."
+        ) from exc
+    pdf_path.parent.mkdir(parents=True, exist_ok=True)
+    weasyprint.HTML(filename=str(html_path.resolve())).write_pdf(str(pdf_path.resolve()))
+
+
 def compile_typst_to_pdf(typ_path: Path, pdf_path: Path) -> None:
     typ_bin = find_typst_binary()
     if not typ_bin:
@@ -2229,14 +2614,17 @@ def generate_tei_xml(spec: Dict[str, Any]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Multi-Engine Academic & Torani Book Typesetter (LaTeX / Typst / HTML / DOCX / Tag)")
-    parser.add_argument("--spec", required=True, help="Path to UTF-8 JSON book specification.")
+    src_group = parser.add_mutually_exclusive_group(required=True)
+    src_group.add_argument("--spec", help="Path to UTF-8 JSON book specification.")
+    src_group.add_argument("--project-dir", help="Path to modular book directory (merged automatically via book_merger.py).")
+    parser.add_argument("--only-chapters", help="Optional 1-based chapter filter for --project-dir (e.g., '1-3,5').")
     parser.add_argument("--html", help="Output path for self-paginating print-ready HTML book.")
     parser.add_argument("--pdf", help="Output path for print-ready PDF.")
     parser.add_argument(
         "--engine",
-        choices=["auto", "latex", "typst", "html"],
+        choices=["auto", "latex", "typst", "html", "weasyprint"],
         default="auto",
-        help="PDF compilation engine: auto (prefers LaTeX -> Typst -> HTML), latex (XeLaTeX/LuaLaTeX), typst, or html (Chromium).",
+        help="PDF compilation engine: auto (prefers LaTeX -> Typst -> HTML), latex, typst, html (Chromium), or weasyprint.",
     )
     parser.add_argument("--docx", help="Output path for native RTL Word .docx book.")
     parser.add_argument("--tex", help="Output path for publication-grade XeLaTeX/LuaLaTeX .tex source.")
@@ -2245,7 +2633,11 @@ def main() -> None:
     parser.add_argument("--tei", help="Output path for Digital Humanities TEI-XML (P5) critical edition.")
     args = parser.parse_args()
 
-    spec = json.loads(Path(args.spec).read_text(encoding="utf-8-sig"))
+    if args.project_dir:
+        from book_merger import load_modular_project  # noqa: E402
+        spec = load_modular_project(Path(args.project_dir), only_chapters=args.only_chapters)
+    else:
+        spec = json.loads(Path(args.spec).read_text(encoding="utf-8-sig"))
 
     # Determine PDF engine if --pdf is requested
     chosen_engine = args.engine
@@ -2257,7 +2649,11 @@ def main() -> None:
         else:
             chosen_engine = "html"
 
-    html_target = Path(args.html) if args.html else (Path(args.pdf).with_suffix(".html") if (args.pdf and chosen_engine == "html") else None)
+    html_target = (
+        Path(args.html)
+        if args.html
+        else (Path(args.pdf).with_suffix(".html") if (args.pdf and chosen_engine in ("html", "weasyprint")) else None)
+    )
     if html_target:
         html_content = generate_html_book(spec)
         html_target.parent.mkdir(parents=True, exist_ok=True)
@@ -2303,6 +2699,9 @@ def main() -> None:
         elif chosen_engine == "typst" and typ_target:
             compile_typst_to_pdf(typ_target, pdf_path)
             print(f"Generated Print-Ready PDF via Typst: {pdf_path}")
+        elif chosen_engine == "weasyprint" and html_target:
+            compile_weasyprint_to_pdf(html_target, pdf_path)
+            print(f"Generated Print-Ready PDF via WeasyPrint: {pdf_path}")
         elif html_target:
             compile_html_to_pdf(html_target, pdf_path)
             print(f"Generated Print-Ready PDF via Chromium HTML: {pdf_path}")
