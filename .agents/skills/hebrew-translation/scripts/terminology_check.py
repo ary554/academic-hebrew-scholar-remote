@@ -33,10 +33,17 @@ def build_term_regex(term: str) -> re.Pattern:
     return re.compile(rf"(?<!{HEB_WORD_CHAR}){pref}{escaped}(?!{HEB_WORD_CHAR})")
 
 
-def find_occurrences(lines: List[str], term: str) -> List[Tuple[int, str]]:
-    rx = build_term_regex(term)
+def find_occurrences(lines: List[str], term: str, full_text: str = None) -> List[Tuple[int, str]]:
     hits: List[Tuple[int, str]] = []
+    needle = term.strip()
+    # Fast C-level substring prefilter: every regex match contains the literal term,
+    # so skipping texts/lines without it can never lose a hit.
+    if full_text is not None and needle not in full_text:
+        return hits
+    rx = build_term_regex(term)
     for idx, line in enumerate(lines, start=1):
+        if needle not in line:
+            continue
         for m in rx.finditer(line):
             s = max(0, m.start() - 30)
             e = min(len(line), m.end() + 30)
@@ -53,6 +60,7 @@ def main() -> None:
 
     glossary = json.loads(Path(args.glossary).read_text(encoding="utf-8-sig"))
     lines = Path(args.translation).read_text(encoding="utf-8-sig").splitlines()
+    full_text = "\n".join(lines)
 
     avoid_rows = []
     pref_rows = []
@@ -64,18 +72,18 @@ def main() -> None:
         avoids = entry.get("avoid") or []
 
         if pref:
-            hits = find_occurrences(lines, pref)
+            hits = find_occurrences(lines, pref, full_text)
             pref_rows.append(f"| {src} | {pref} | {len(hits)} |")
 
         for av in avoids:
             av_s = av.strip()
             if not av_s:
                 continue
-            for lno, ctx in find_occurrences(lines, av_s):
+            for lno, ctx in find_occurrences(lines, av_s, full_text):
                 avoid_rows.append(f"| {lno} | `{av_s}` | {pref} | ...{ctx}... |")
 
         if src and src != pref:
-            for lno, ctx in find_occurrences(lines, src):
+            for lno, ctx in find_occurrences(lines, src, full_text):
                 untranslated_rows.append(f"| {lno} | `{src}` | {pref} | ...{ctx}... |")
 
     out = ["# דוח עקביות מינוח בתרגום", ""]

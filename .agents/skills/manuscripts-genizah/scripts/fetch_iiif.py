@@ -17,6 +17,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -186,7 +187,7 @@ def cmd_inspect(manifest_url: str, show_all: bool = False) -> None:
     sys.stdout.buffer.write(("\n".join(out) + "\n").encode("utf-8"))
 
 
-def cmd_download(manifest_url: str, out_dir: Path, pages: str, width: Optional[int], delay: float) -> None:
+def cmd_download(manifest_url: str, out_dir: Path, pages: str, width: Optional[int], delay: float, jobs: int = 4) -> None:
     manifest = fetch_json(manifest_url)
     meta, canvases = parse_manifest_canvases(manifest)
     if not canvases:
@@ -196,38 +197,47 @@ def cmd_download(manifest_url: str, out_dir: Path, pages: str, width: Optional[i
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "metadata.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    downloaded = 0
-    for idx in selected:
+    def _fetch_one(idx: int) -> Tuple[bool, str]:
         cv = canvases[idx - 1]
         url = build_image_url(cv, width)
         if not url:
-            print(f"[SKIP] Page {idx} ({cv['label']}): no image URL")
-            continue
+            return False, f"[SKIP] Page {idx} ({cv['label']}): no image URL"
         fname = f"p{idx:04d}_{safe_filename(cv['label'])}.jpg"
         dest = out_dir / fname
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 dest.write_bytes(resp.read())
-            downloaded += 1
-            print(f"[OK] {dest.name} ({dest.stat().st_size // 1024} KB)")
+            return True, f"[OK] {dest.name} ({dest.stat().st_size // 1024} KB)"
         except urllib.error.HTTPError as e:
-            # Fallback to raw image_url if custom width failed
             if cv.get("image_url") and cv["image_url"] != url:
                 try:
                     req2 = urllib.request.Request(cv["image_url"], headers={"User-Agent": USER_AGENT})
                     with urllib.request.urlopen(req2, timeout=30) as resp2:
                         dest.write_bytes(resp2.read())
-                    downloaded += 1
-                    print(f"[OK fallback] {dest.name} ({dest.stat().st_size // 1024} KB)")
+                    return True, f"[OK fallback] {dest.name} ({dest.stat().st_size // 1024} KB)"
                 except Exception as e2:
-                    print(f"[ERR] Page {idx}: HTTP {e.code} / fallback {e2}")
-            else:
-                print(f"[ERR] Page {idx}: HTTP {e.code}")
+                    return False, f"[ERR] Page {idx}: HTTP {e.code} / fallback {e2}"
+            return False, f"[ERR] Page {idx}: HTTP {e.code}"
         except Exception as e:
-            print(f"[ERR] Page {idx}: {e}")
-        if delay > 0:
-            time.sleep(delay)
+            return False, f"[ERR] Page {idx}: {e}"
+
+    downloaded = 0
+    workers = max(1, min(jobs, len(selected)))
+    if workers == 1:
+        for idx in selected:
+            ok, msg = _fetch_one(idx)
+            if ok:
+                downloaded += 1
+            print(msg)
+            if delay > 0:
+                time.sleep(delay)
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for ok, msg in pool.map(_fetch_one, selected):
+                if ok:
+                    downloaded += 1
+                print(msg)
 
     print(f"Done: downloaded {downloaded}/{len(selected)} folio images to {out_dir}")
 
@@ -245,13 +255,14 @@ def main() -> None:
     p_dl.add_argument("--out-dir", required=True, help="Output directory for downloaded folios.")
     p_dl.add_argument("--pages", default="1-5", help="1-based page range, e.g. '1-5,12,15-18' or 'all'.")
     p_dl.add_argument("--width", type=int, default=2200, help="Target image width in px (0 = full/max).")
-    p_dl.add_argument("--delay", type=float, default=0.3, help="Polite delay between requests (seconds).")
+    p_dl.add_argument("--delay", type=float, default=0.3, help="Polite delay between requests when --jobs 1 (seconds).")
+    p_dl.add_argument("--jobs", type=int, default=4, help="Parallel folio downloads (default 4; set 1 for sequential).")
 
     args = ap.parse_args()
     if args.cmd == "inspect":
         cmd_inspect(args.manifest, show_all=args.all)
     else:
-        cmd_download(args.manifest, Path(args.out_dir), args.pages, args.width or None, args.delay)
+        cmd_download(args.manifest, Path(args.out_dir), args.pages, args.width or None, args.delay, args.jobs)
 
 
 if __name__ == "__main__":

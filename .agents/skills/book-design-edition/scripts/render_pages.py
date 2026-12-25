@@ -15,8 +15,16 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
+
+
+def _default_jobs() -> int:
+    # Default 1 for HTML screenshot mode: spawning multiple Chrome profiles concurrently
+    # contends on Windows startup. For fast multi-page HTML QA, pass --via-pdf (or --jobs N).
+    return 1
 
 
 def find_chromium_binary() -> Optional[str]:
@@ -72,6 +80,16 @@ def parse_pages_spec(spec: str, total: int) -> List[int]:
     return sorted(set(p for p in pages if p >= 1))
 
 
+def _contiguous_runs(pages: List[int]) -> List[Tuple[int, int]]:
+    runs: List[Tuple[int, int]] = []
+    for p in pages:
+        if runs and p == runs[-1][1] + 1:
+            runs[-1] = (runs[-1][0], p)
+        else:
+            runs.append((p, p))
+    return runs
+
+
 def render_pdf_pages(pdf_path: Path, out_dir: Path, pages_spec: str, dpi: int) -> None:
     pdftoppm = shutil.which("pdftoppm")
     if not pdftoppm:
@@ -90,14 +108,32 @@ def render_pdf_pages(pdf_path: Path, out_dir: Path, pages_spec: str, dpi: int) -
         return
 
     pages = parse_pages_spec(pages_spec, 0)
-    for p in pages:
-        prefix = out_dir / f"page_{p:03d}"
-        cmd = [pdftoppm, "-png", "-r", str(dpi), "-f", str(p), "-l", str(p), "-singlefile", str(pdf_path), str(prefix)]
-        res = subprocess.run(cmd, capture_output=True, text=True)
-        out_png = out_dir / f"page_{p:03d}.png"
-        if res.returncode != 0 or not out_png.exists():
-            raise RuntimeError(f"pdftoppm failed on page {p} (exit {res.returncode}): {res.stderr.strip()}")
-        print(f"Saved: {out_png}")
+    # One pdftoppm process per *contiguous run* (PDF parsed/fonts loaded once per run instead of
+    # once per page). Output names/content are identical to the per-page invocation.
+    for a, b in _contiguous_runs(pages):
+        if a == b:
+            prefix = out_dir / f"page_{a:03d}"
+            cmd = [pdftoppm, "-png", "-r", str(dpi), "-f", str(a), "-l", str(a), "-singlefile", str(pdf_path), str(prefix)]
+            res = subprocess.run(cmd, capture_output=True, text=True)
+            out_png = out_dir / f"page_{a:03d}.png"
+            if res.returncode != 0 or not out_png.exists():
+                raise RuntimeError(f"pdftoppm failed on page {a} (exit {res.returncode}): {res.stderr.strip()}")
+            print(f"Saved: {out_png}")
+            continue
+        with tempfile.TemporaryDirectory(dir=str(out_dir)) as tmp:
+            cmd = [pdftoppm, "-png", "-r", str(dpi), "-f", str(a), "-l", str(b), str(pdf_path), str(Path(tmp) / "p")]
+            res = subprocess.run(cmd, capture_output=True, text=True)
+            produced = {}
+            for png in Path(tmp).glob("p-*.png"):
+                m = re.search(r"-(\d+)\.png$", png.name)
+                if m:
+                    produced[int(m.group(1))] = png
+            for p in range(a, b + 1):
+                out_png = out_dir / f"page_{p:03d}.png"
+                if res.returncode != 0 or p not in produced:
+                    raise RuntimeError(f"pdftoppm failed on page {p} (exit {res.returncode}): {res.stderr.strip()}")
+                os.replace(produced[p], out_png)
+                print(f"Saved: {out_png}")
 
 
 def main() -> None:
@@ -111,6 +147,11 @@ def main() -> None:
     ap.add_argument("--height-mm", type=float, default=240.0)
     ap.add_argument("--scale", type=float, default=1.5, help="Device scale factor for HTML mode (default 1.5).")
     ap.add_argument("--dpi", type=int, default=160, help="DPI for PDF mode via pdftoppm (default 160).")
+    ap.add_argument("--jobs", type=int, default=_default_jobs(),
+                    help="Parallel headless browser instances in HTML mode (default: min(6, CPUs/2)).")
+    ap.add_argument("--via-pdf", action="store_true",
+                    help="HTML mode: print the book to PDF once and rasterize the requested pages with pdftoppm "
+                         "(paginates once instead of once per page; uses print CSS, so pixels may differ slightly).")
     args = ap.parse_args()
 
     out_dir = Path(args.out_dir)
@@ -128,6 +169,28 @@ def main() -> None:
         raise RuntimeError("Chrome, Chromium, or Edge not found.")
 
     html_path = Path(args.html).resolve()
+
+    if args.via_pdf and shutil.which("pdftoppm"):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            tmp_pdf = Path(tmp_dir) / "book.pdf"
+            cmd = [
+                browser, "--headless", "--disable-gpu",
+                *(["--no-sandbox"] if os.name != "nt" else []),
+                "--no-pdf-header-footer", "--virtual-time-budget=4000",
+                f"--print-to-pdf={str(tmp_pdf)}", html_path.as_uri(),
+            ]
+            res = subprocess.run(cmd, capture_output=True, text=True)
+            if res.returncode != 0 or not tmp_pdf.exists():
+                raise RuntimeError(f"Chromium print-to-pdf failed (exit {res.returncode}): {res.stderr.strip()}")
+            spec = args.pages
+            if spec.strip().lower() == "all":
+                info = subprocess.run([shutil.which("pdfinfo") or "pdfinfo", str(tmp_pdf)], capture_output=True, text=True)
+                m = re.search(r"^Pages:\s+(\d+)", info.stdout or "", re.M)
+                if not m:
+                    raise RuntimeError("Could not read page count from printed PDF; pass explicit --pages.")
+                spec = f"1-{m.group(1)}"
+            render_pdf_pages(tmp_pdf, out_dir, spec, int(round(96 * args.scale)))
+        return
     total = detect_total_pages(browser, html_path) if args.pages.strip().lower() == "all" else 0
     pages = parse_pages_spec(args.pages, total)
 
@@ -135,7 +198,7 @@ def main() -> None:
     px_h = int(round((args.height_mm / 25.4) * 96.0))
     base_url = html_path.as_uri()
 
-    for p in pages:
+    def _shoot(p: int) -> Path:
         out_png = out_dir / f"page_{p:03d}.png"
         url = f"{base_url}?page={p}"
         cmd = [
@@ -147,6 +210,8 @@ def main() -> None:
             "--virtual-time-budget=4000",
             f"--window-size={px_w},{px_h}",
             f"--force-device-scale-factor={args.scale}",
+            # Separate profile per instance so parallel browsers never share/lock one profile dir.
+            f"--user-data-dir={str((tmp_root / f'prof_{p}').resolve())}",
             f"--screenshot={str(out_png.resolve())}",
             url,
         ]
@@ -156,7 +221,16 @@ def main() -> None:
                 f"Failed to render page {p} (exit {res.returncode}). "
                 f"Ensure BypassSandbox: true on Windows. Stderr: {res.stderr.strip()}"
             )
-        print(f"Saved: {out_png}")
+        return out_png
+
+    # Pages are independent screenshots -> render them concurrently (same command per page, so the
+    # resulting PNGs are the same as the sequential run). Results are printed in page order.
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_root = Path(tmp_dir)
+        jobs = max(1, min(args.jobs, len(pages)))
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            for out_png in pool.map(_shoot, pages):
+                print(f"Saved: {out_png}")
 
 
 if __name__ == "__main__":

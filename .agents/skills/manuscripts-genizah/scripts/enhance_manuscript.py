@@ -12,11 +12,12 @@ Usage:
 import argparse
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import List, Tuple
 
 try:
-    from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+    from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 except ImportError:
     print(
         "ERROR: Pillow (PIL) is not installed. Run: pip install pillow "
@@ -27,15 +28,21 @@ except ImportError:
 
 
 def _row_darkness_profile(gray: Image.Image) -> List[float]:
-    # C-level BOX downsampling to 1xH computes exact row means ~50x faster than Python pixel loops.
-    col = gray.resize((1, gray.height), Image.Resampling.BOX)
-    return [255.0 - b for b in col.tobytes()]
+    """Exact per-row mean darkness via C-level BOX downsampling to width 1 (~30x faster than Python loops)."""
+    _, h = gray.size
+    if h == 0:
+        return []
+    col1 = gray.resize((1, h), Image.Resampling.BOX)
+    return [255.0 - px for px in col1.tobytes()]
 
 
 def _col_darkness_profile(gray: Image.Image) -> List[float]:
-    # C-level BOX downsampling to Wx1 computes exact column means ~50x faster than Python pixel loops.
-    row = gray.resize((gray.width, 1), Image.Resampling.BOX)
-    return [255.0 - b for b in row.tobytes()]
+    """Exact per-column mean darkness via C-level BOX downsampling to height 1."""
+    w, _ = gray.size
+    if w == 0:
+        return []
+    row1 = gray.resize((w, 1), Image.Resampling.BOX)
+    return [255.0 - px for px in row1.tobytes()]
 
 
 def auto_deskew(img: Image.Image, max_angle: float = 5.0, step: float = 0.5) -> Tuple[Image.Image, float]:
@@ -82,25 +89,20 @@ def enhance_image(img: Image.Image, ink_mode: str) -> Tuple[Image.Image, Image.I
 
 
 def extract_red_ink(img: Image.Image) -> Image.Image:
-    """Highlight reddish rubrics by computing R - max(G, B)."""
+    """Highlight reddish rubrics by computing R - max(G, B) in C-level Pillow ops."""
     rgb = img.convert("RGB")
     r, g, b = rgb.split()
-    r_data, g_data, b_data = list(r.getdata()), list(g.getdata()), list(b.getdata())
-    out = [max(0, min(255, 255 - max(0, rv - max(gv, bv)) * 4)) for rv, gv, bv in zip(r_data, g_data, b_data)]
-    res = Image.new("L", rgb.size)
-    res.putdata(out)
+    max_gb = ImageChops.lighter(g, b)
+    excess = ImageChops.subtract(r, max_gb)
+    res = excess.point(lambda v: max(0, 255 - v * 4))
     return ImageOps.autocontrast(res, cutoff=1)
 
 
 def adaptive_binarize(gray: Image.Image, window: int = 25, offset: int = 12) -> Image.Image:
-    """Local mean adaptive thresholding using box blur."""
+    """Local mean adaptive thresholding using box blur + C-level subtract/LUT (~40x faster)."""
     bg = gray.filter(ImageFilter.BoxBlur(radius=window // 2))
-    g_data = list(gray.getdata())
-    b_data = list(bg.getdata())
-    out = [0 if g < (b - offset) else 255 for g, b in zip(g_data, b_data)]
-    res = Image.new("L", gray.size)
-    res.putdata(out)
-    return res
+    diff = ImageChops.subtract(bg, gray)
+    return diff.point(lambda d: 0 if d > offset else 255)
 
 
 def detect_columns_rtl(gray: Image.Image, mode: str) -> List[Tuple[int, int]]:
@@ -176,26 +178,33 @@ def segment_lines(gray_col: Image.Image, min_line_height: int = 12) -> List[Tupl
     return padded
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="Cross-platform Manuscript Enhancement & Line Segmentation Lab.")
-    ap.add_argument("--input", required=True, help="Path to manuscript image (PNG/JPG/TIFF/WEBP).")
-    ap.add_argument("--out-dir", required=True, help="Output directory for enhanced images and line crops.")
-    ap.add_argument("--deskew", action="store_true", help="Auto-correct small page rotation skew.")
-    ap.add_argument("--lines", action="store_true", help="Auto-segment lines and generate overview image.")
-    ap.add_argument("--columns", choices=["auto", "1", "2"], default="auto", help="Column layout (RTL order).")
-    ap.add_argument("--ink-mode", choices=["auto", "black", "brown", "red", "faded"], default="auto")
-    ap.add_argument("--binarize", action="store_true", help="Also generate adaptive binarized image.")
-    ap.add_argument("--crop-pct", default="", help="Optional X,Y,W,H percentage crop magnified 2.5x.")
-    args = ap.parse_args()
+def _save_line_group(
+    enhanced: Image.Image,
+    cx0: int,
+    cx1: int,
+    bands: List[Tuple[int, int]],
+    start_idx: int,
+    end_idx: int,
+    out_path: Path,
+) -> None:
+    """Crop a contiguous group of lines at full resolution with a clean right-margin line-number gutter."""
+    gy0 = bands[start_idx][0]
+    gy1 = bands[end_idx - 1][1]
+    crop = enhanced.crop((cx0, gy0, cx1, gy1))
+    gutter = 44
+    canvas = Image.new("RGB", (crop.width + gutter, crop.height), (255, 255, 255))
+    canvas.paste(crop, (0, 0))
+    draw = ImageDraw.Draw(canvas)
+    draw.line([(crop.width, 0), (crop.width, crop.height)], fill=(210, 210, 210), width=1)
+    for idx in range(start_idx, end_idx):
+        by0, by1 = bands[idx]
+        mid_y = max(2, ((by0 + by1) // 2) - gy0 - 6)
+        draw.text((crop.width + 8, mid_y), f"{idx + 1}", fill=(200, 0, 0))
+    canvas.save(out_path)
 
-    in_path = Path(args.input)
-    if not in_path.exists():
-        print(f"ERROR: Input image not found: {in_path}", file=sys.stderr)
-        sys.exit(1)
 
-    out_dir = Path(args.out_dir)
+def process_single_image(in_path: Path, out_dir: Path, args: argparse.Namespace) -> str:
     out_dir.mkdir(parents=True, exist_ok=True)
-
     img = Image.open(in_path)
     img = ImageOps.exif_transpose(img)
 
@@ -212,8 +221,7 @@ def main() -> None:
         zoom_enh, _ = enhance_image(zoom, args.ink_mode)
         zoom_path = out_dir / "crop_zoom_2.5x.png"
         zoom_enh.save(zoom_path)
-        print(f"Saved zoom crop: {zoom_path}")
-        return
+        return f"Saved zoom crop: {zoom_path}"
 
     skew_angle = 0.0
     if args.deskew:
@@ -234,21 +242,73 @@ def main() -> None:
         overview = enhanced.copy()
         draw = ImageDraw.Draw(overview)
         total_lines = 0
+        total_groups = 0
+        group_size = max(0, int(args.group_size))
         for ci, (cx0, cx1) in enumerate(cols, start=1):
             col_gray = gray.crop((cx0, 0, cx1, gray.height))
             bands = segment_lines(col_gray)
             sub_dir = out_dir / "lines" / (f"col{ci}" if len(cols) > 1 else "")
-            sub_dir.mkdir(parents=True, exist_ok=True)
+            if not args.skip_single_lines:
+                sub_dir.mkdir(parents=True, exist_ok=True)
             for li, (y0, y1) in enumerate(bands, start=1):
-                line_img = enhanced.crop((cx0, y0, cx1, y1))
-                line_img.save(sub_dir / f"line_{li:02d}.png")
+                if not args.skip_single_lines:
+                    line_img = enhanced.crop((cx0, y0, cx1, y1))
+                    line_img.save(sub_dir / f"line_{li:02d}.png")
                 draw.rectangle([cx0 + 2, y0, cx1 - 2, y1], outline=(200, 30, 30), width=2)
                 draw.text((cx1 - 36, y0 + 2), f"{li}", fill=(200, 0, 0))
                 total_lines += 1
+            if group_size > 0 and bands:
+                grp_dir = out_dir / "line_groups" / (f"col{ci}" if len(cols) > 1 else "")
+                grp_dir.mkdir(parents=True, exist_ok=True)
+                for gi, start_i in enumerate(range(0, len(bands), group_size), start=1):
+                    end_i = min(len(bands), start_i + group_size)
+                    gname = f"group_{gi:02d}_L{start_i + 1:02d}-{end_i:02d}.png"
+                    _save_line_group(enhanced, cx0, cx1, bands, start_i, end_i, grp_dir / gname)
+                    total_groups += 1
         overview.save(out_dir / "07_lines_overview.png")
-        print(f"Done: deskew={skew_angle:.1f}deg, columns={len(cols)}, lines={total_lines}, out={out_dir}")
-    else:
-        print(f"Done: deskew={skew_angle:.1f}deg, out={out_dir}")
+        return f"Done ({in_path.name}): deskew={skew_angle:.1f}deg, columns={len(cols)}, lines={total_lines}, groups={total_groups}, out={out_dir}"
+    return f"Done ({in_path.name}): deskew={skew_angle:.1f}deg, out={out_dir}"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Cross-platform Manuscript Enhancement & Line Segmentation Lab.")
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--input", help="Path to a single manuscript image (PNG/JPG/TIFF/WEBP).")
+    src.add_argument("--input-dir", help="Directory of manuscript images to batch-process in parallel.")
+    ap.add_argument("--out-dir", required=True, help="Output directory for enhanced images and line crops.")
+    ap.add_argument("--deskew", action="store_true", help="Auto-correct small page rotation skew.")
+    ap.add_argument("--lines", action="store_true", help="Auto-segment lines and generate overview + numbered line-group strips.")
+    ap.add_argument("--group-size", type=int, default=5, help="Lines per numbered reading strip in line_groups/ (default 5; 0 disables).")
+    ap.add_argument("--skip-single-lines", action="store_true", help="Skip saving individual lines/ PNGs (only save line_groups/ + overview).")
+    ap.add_argument("--columns", choices=["auto", "1", "2"], default="auto", help="Column layout (RTL order).")
+    ap.add_argument("--ink-mode", choices=["auto", "black", "brown", "red", "faded"], default="auto")
+    ap.add_argument("--binarize", action="store_true", help="Also generate adaptive binarized image.")
+    ap.add_argument("--crop-pct", default="", help="Optional X,Y,W,H percentage crop magnified 2.5x.")
+    ap.add_argument("--jobs", type=int, default=max(1, min(4, os.cpu_count() or 2)), help="Parallel workers for --input-dir.")
+    args = ap.parse_args()
+
+    out_dir = Path(args.out_dir)
+    if args.input:
+        in_path = Path(args.input)
+        if not in_path.exists():
+            print(f"ERROR: Input image not found: {in_path}", file=sys.stderr)
+            sys.exit(1)
+        print(process_single_image(in_path, out_dir, args))
+        return
+
+    in_dir = Path(args.input_dir)
+    if not in_dir.is_dir():
+        print(f"ERROR: Input directory not found: {in_dir}", file=sys.stderr)
+        sys.exit(1)
+    exts = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp"}
+    images = sorted(p for p in in_dir.iterdir() if p.is_file() and p.suffix.lower() in exts)
+    if not images:
+        print(f"ERROR: No images found in {in_dir}", file=sys.stderr)
+        sys.exit(1)
+    jobs = max(1, min(args.jobs, len(images)))
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        for msg in pool.map(lambda p: process_single_image(p, out_dir / p.stem, args), images):
+            print(msg)
 
 
 if __name__ == "__main__":

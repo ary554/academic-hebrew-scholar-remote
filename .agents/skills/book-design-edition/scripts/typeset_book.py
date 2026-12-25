@@ -169,6 +169,26 @@ def collect_idx_terms(obj: Any, found: Set[str], kind: str = "idx") -> None:
             collect_idx_terms(v, found, kind)
 
 
+def collect_all_idx_terms(obj: Any) -> Dict[str, Set[str]]:
+    """Single walk over the spec collecting terms for all five index kinds at once."""
+    found: Dict[str, Set[str]] = {k: set() for k in INDEX_REGEX_MAP}
+    stack = [obj]
+    while stack:
+        o = stack.pop()
+        if isinstance(o, str):
+            if "{{" in o:
+                for kind, rx in INDEX_REGEX_MAP.items():
+                    for m in rx.finditer(o):
+                        term = m.group(1).strip()
+                        if term:
+                            found[kind].add(term)
+        elif isinstance(o, list):
+            stack.extend(o)
+        elif isinstance(o, dict):
+            stack.extend(o.values())
+    return found
+
+
 def render_inline_html(text: str) -> str:
     escaped = html.escape(text, quote=False)
     escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
@@ -628,16 +648,12 @@ def generate_html_book(spec: Dict[str, Any]) -> str:
     toc_entries: List[Dict[str, str]] = []
     staging_blocks: List[str] = []
 
-    auto_src_terms: Set[str] = set()
-    auto_terms: Set[str] = set()
-    auto_person_terms: Set[str] = set()
-    auto_place_terms: Set[str] = set()
-    auto_ms_terms: Set[str] = set()
-    collect_idx_terms(spec, auto_src_terms, "src")
-    collect_idx_terms(spec, auto_terms, "idx")
-    collect_idx_terms(spec, auto_person_terms, "person")
-    collect_idx_terms(spec, auto_place_terms, "place")
-    collect_idx_terms(spec, auto_ms_terms, "ms")
+    _all_idx = collect_all_idx_terms(spec)  # one walk instead of five
+    auto_src_terms: Set[str] = _all_idx["src"]
+    auto_terms: Set[str] = _all_idx["idx"]
+    auto_person_terms: Set[str] = _all_idx["person"]
+    auto_place_terms: Set[str] = _all_idx["place"]
+    auto_ms_terms: Set[str] = _all_idx["ms"]
 
     manual_src: Dict[str, str] = spec.get("source_index") or {}
     manual_par: Dict[str, str] = spec.get("parallel_index") or {}
@@ -1062,6 +1078,9 @@ def generate_html_book(spec: Dict[str, Any]) -> str:
     justify-content: space-between;
     overflow: hidden;
     position: relative;
+    /* Fixed-size sheet => safe size/layout/paint containment. Makes every sheet a relayout
+       boundary, so the paginator's per-block overflow checks no longer relayout the whole book. */
+    contain: size layout paint;
   }}
   .sheet-odd-right {{ padding: 17mm 19mm 19mm 23mm; }}
   .sheet-even-left {{ padding: 17mm 23mm 19mm 19mm; }}
@@ -1657,23 +1676,26 @@ def generate_docx_book(spec: Dict[str, Any], out_path: Path) -> None:
 # 4. XELATEX (.TEX) & TORAH TAG ("תג" @00..@20) EXPORTERS
 # ---------------------------------------------------------------------------
 
+_TEX_ESC_TABLE = str.maketrans({
+    "\\": r"\textbackslash{}",
+    "{": r"\{",
+    "}": r"\}",
+    "%": r"\%",
+    "&": r"\&",
+    "#": r"\#",
+    "_": r"\_",
+    "$": r"\$",
+    "^": r"\textasciicircum{}",
+    "~": r"\textasciitilde{}",
+})
+
+
 def _tex_esc(s: str) -> str:
+    # Single-pass translate. (The former chained .replace() re-escaped the braces of
+    # "\textbackslash{}" into "\textbackslash\{\}", printing a stray "{}" after every backslash.)
     if not s:
         return ""
-    s = s.replace("\\", r"\textbackslash{}")
-    for ch, rep in [
-        ("{", r"\{"),
-        ("}", r"\}"),
-        ("%", r"\%"),
-        ("&", r"\&"),
-        ("#", r"\#"),
-        ("_", r"\_"),
-        ("$", r"\$"),
-        ("^", r"\textasciicircum{}"),
-        ("~", r"\textasciitilde{}"),
-    ]:
-        s = s.replace(ch, rep)
-    return s
+    return s.translate(_TEX_ESC_TABLE)
 
 
 def generate_xelatex_book(spec: Dict[str, Any]) -> str:
@@ -2165,12 +2187,13 @@ def generate_xelatex_book(spec: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+_TYPST_ESC_TABLE = str.maketrans({ch: "\\" + ch for ch in ("\\", "#", "*", "_", "`", "$", "<", ">", "@", "[", "]")})
+
+
 def _typst_esc(s: str) -> str:
     if not s:
         return ""
-    for ch in ("\\", "#", "*", "_", "`", "$", "<", ">", "@", "[", "]"):
-        s = s.replace(ch, "\\" + ch)
-    return s
+    return s.translate(_TYPST_ESC_TABLE)
 
 
 def generate_typst_book(spec: Dict[str, Any]) -> str:
@@ -2439,13 +2462,45 @@ def compile_latex_to_pdf(tex_path: Path, pdf_path: Path) -> None:
         f"-output-directory={str(out_dir)}",
         str(tex_path.resolve()),
     ]
-    # Two passes so TOC, headers, and imakeidx indices resolve accurately
-    for pass_num in (1, 2):
-        res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    # Smart multi-pass: rerun only while auxiliary data (aux/toc/out/idx/ind…) still changes.
+    # If a pass leaves the aux state unchanged, its output already reflects final data, so a
+    # further pass would produce the same document -> skip it (typical rebuild: 1 pass, not 2).
+    # On a fresh build the first pass skips PDF generation (-no-pdf; its PDF would be discarded),
+    # and up to 3 passes are allowed so TOC/page refs that shift in pass 2 are also resolved.
+    aux_suffixes = {".aux", ".toc", ".lof", ".lot", ".out", ".idx", ".ind", ".bbl", ".nav", ".snm"}
+
+    def _aux_state() -> Dict[str, str]:
+        import hashlib
+        state: Dict[str, str] = {}
+        for f in out_dir.iterdir():
+            if f.is_file() and f.suffix.lower() in aux_suffixes:
+                try:
+                    state[f.name] = hashlib.md5(f.read_bytes()).hexdigest()
+                except OSError:
+                    pass
+        return state
+
+    built_pdf = out_dir / tex_path.with_suffix(".pdf").name
+    log_path = out_dir / tex_path.with_suffix(".log").name
+    prev = _aux_state()
+    fresh = not any(n.startswith(tex_path.stem + ".") for n in prev)
+    max_passes = 3
+    for pass_num in range(1, max_passes + 1):
+        draft = fresh and pass_num == 1
+        run_cmd = cmd[:1] + (["-no-pdf"] if draft else []) + cmd[1:]
+        res = subprocess.run(run_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if res.returncode != 0:
             tail = "\n".join((res.stdout or "").splitlines()[-30:])
             raise RuntimeError(f"LaTeX pass {pass_num} failed ({tex_bin}):\n{tail}\n{res.stderr}")
-    built_pdf = out_dir / tex_path.with_suffix(".pdf").name
+        cur = _aux_state()
+        rerun_hint = False
+        try:
+            rerun_hint = bool(re.search(r"Rerun to get|Please rerun|rerun LaTeX", log_path.read_text(encoding="utf-8", errors="replace")))
+        except OSError:
+            pass
+        if not draft and cur == prev and not rerun_hint:
+            break
+        prev = cur
     if built_pdf.resolve() != pdf_path.resolve() and built_pdf.exists():
         shutil.move(str(built_pdf), str(pdf_path))
     if not pdf_path.exists():

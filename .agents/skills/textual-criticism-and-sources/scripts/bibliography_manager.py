@@ -284,7 +284,7 @@ def cmd_audit(entries: List[Dict[str, Any]], draft_path: Path) -> str:
         sk = (e.get("short_key") or "").strip()
         if not sk:
             continue
-        hits = len(re.findall(re.escape(sk), text))
+        hits = text.count(sk)  # identical to len(re.findall(re.escape(sk), text)), without regex
         if hits > 0:
             cited.append((sk, hits))
         else:
@@ -296,19 +296,21 @@ def cmd_audit(entries: List[Dict[str, Any]], draft_path: Path) -> str:
     # Heuristic for Hebrew short citations followed by עמ' / pp.
     short_cit_re = re.compile(r"([א-תA-Za-z][א-תA-Za-z\"״'\-]{1,22},\s+[^,.;:()\n]{2,45}?),\s+(?:עמ['׳]|pp\.)\s*\d+")
     missing_candidates: Dict[str, int] = {}
+    nonempty_keys = [k for k in known_keys if k]
+    known_match_cache: Dict[str, bool] = {}
     for m in short_cit_re.finditer(text):
         cand = m.group(1).strip()
         if cand in known_keys:
             continue
-        author_part = cand.split(",")[0].strip()
-        # Check if any known short_key is a substring or vice versa
-        if any(k and (k in cand or cand in k) for k in known_keys):
+        # Check if any known short_key is a substring or vice versa (memoized per candidate)
+        hit = known_match_cache.get(cand)
+        if hit is None:
+            hit = any(k in cand or cand in k for k in nonempty_keys)
+            known_match_cache[cand] = hit
+        if hit:
             continue
-        if author_part in known_lasts and any(k.startswith(author_part) for k in known_keys):
-            # Might be a different work by same author — still flag
-            missing_candidates[cand] = missing_candidates.get(cand, 0) + 1
-        else:
-            missing_candidates[cand] = missing_candidates.get(cand, 0) + 1
+        # (Same-author/different-work candidates are flagged as well.)
+        missing_candidates[cand] = missing_candidates.get(cand, 0) + 1
 
     out = [
         f"# דוח הצלבת ביבליוגרפיה — {draft_path.name}",

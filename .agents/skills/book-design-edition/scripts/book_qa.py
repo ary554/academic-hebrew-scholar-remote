@@ -206,7 +206,7 @@ def run_glossary_check(spec: Dict[str, Any], glossary_path: Path, warnings: List
         pref = (entry.get("preferred") or "").strip()
         for av in entry.get("avoid") or []:
             av_s = av.strip()
-            if not av_s:
+            if not av_s or av_s not in full_text:  # fast C substring prefilter (no false negatives)
                 continue
             is_heb = bool(re.match(r"^[\u05D0-\u05EA]", av_s))
             pref_re = HEB_PREFIX_RE if is_heb else ""

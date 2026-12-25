@@ -14,6 +14,7 @@ import argparse
 import json
 import re
 import sys
+from functools import lru_cache
 from typing import Dict, List, Tuple
 
 ONES = ["", "א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט"]
@@ -175,6 +176,7 @@ CORPUS_LABELS = {
 }
 
 
+@lru_cache(maxsize=8192)
 def canonical_source_sort_key(citation: str) -> Tuple[int, int, int, int, int, str]:
     """
     Returns a deterministic canonical sort tuple:
@@ -192,8 +194,8 @@ def canonical_source_sort_key(citation: str) -> Tuple[int, int, int, int, int, s
     """
     c = citation.strip()
 
-    # Check explicit corpus prefixes first
-    if c.startswith("משנה "):
+    # Check explicit corpus prefixes first ("משנה תורה" is Rambam, not Mishnah)
+    if c.startswith("משנה ") and not c.startswith("משנה תורה"):
         rest = c[len("משנה "):].strip()
         for idx, tr in enumerate(SHAS_TRACTATES):
             if rest.startswith(tr):
@@ -227,21 +229,22 @@ def canonical_source_sort_key(citation: str) -> Tuple[int, int, int, int, int, s
                 n1, n2, am = _extract_first_numbers(rest, len(tr))
                 return (4, idx, n1, am, n2, c)
 
+    # Midrashim — checked before Tanakh so that "בראשית רבה", "שמות רבה" etc.
+    # are not swallowed by the Tanakh book "בראשית"/"שמות".
+    for idx, md in enumerate(MIDRASHIM_ORDER):
+        if c.startswith(md):
+            n1, n2, am = _extract_first_numbers(c, len(md))
+            return (6, idx, n1, am, n2, c)
+
     # Tanakh
     for idx, bk in enumerate(TANAKH_BOOKS):
         if c == bk or c.startswith(bk + " "):
             n1, n2, am = _extract_first_numbers(c, len(bk))
             return (1, idx, n1, am, n2, c)
 
-    # Midrashim
-    for idx, md in enumerate(MIDRASHIM_ORDER):
-        if c.startswith(md):
-            n1, n2, am = _extract_first_numbers(c, len(md))
-            return (6, idx, n1, am, n2, c)
-
     # Rambam
     if c.startswith('רמב"ם') or c.startswith('רמב״ם') or c.startswith("משנה תורה"):
-        n1, n2, am = _extract_first_numbers(c, 5)
+        n1, n2, am = _extract_first_numbers(c, len("משנה תורה") if c.startswith("משנה תורה") else 5)
         return (7, 0, n1, am, n2, c)
 
     # Tur / Shulchan Arukh

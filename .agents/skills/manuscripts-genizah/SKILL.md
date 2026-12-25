@@ -33,8 +33,13 @@ python3 "<SKILL_DIR>/scripts/enhance_manuscript.py" --input "<PATH_TO_IMAGE>" --
   - `-Channels` (ערוצי R/G/B נפרדים לפלימפססט ולדיו דהויה).
   - `-Binarize` (בינאריזציית Sauvola → `06_binarized.png`).
   - `-Margins` (גזירת שוליים חיצוניים למסורה ולגלוסות → `margins\`).
+  - `-GroupSize 5` (ברירת מחדל: `5` — יוצר רצועות קריאה ממוספרות ב-`line_groups\` של 5 שורות ברזולוציה מלאה עם שוליים לבנים ומספור שורות אדום מחוץ לטקסט; ניתן להוסיף `-SkipSingleLines` / `--skip-single-lines` כשרוצים מהירות מרבית ללא קבצי שורה בודדת).
+  - `--input-dir <DIR> --jobs 4` (ב-`enhance_manuscript.py`: עיבוד אצווה מקבילי של תיקיית דפים שלמה).
   - `-CropPct "X,Y,W,H"` (תקריב `2.5x` למילה מסופקת או תאריך קולופון).
-- קרא תחילה את `07_lines_overview.png` (או `03_ruled_overview.png`) כדי לאמת ספירת שורות וטורים, ואז קרא את תמונות השורות ב-`lines\` (או `lines\col1\`, `lines\col2\` — ב-RTL טור ימני הוא `col1`) אחת-אחר-אחת ב-`read_file`!
+- **פרוטוקול קריאה מהיר באיכות מלאה (5× מהיר יותר, ללא פשרה בדיוק):**
+  1. קרא תחילה את `07_lines_overview.png` יחד עם **כל** רצועות `line_groups\group_*.png` (או `line_groups\col1\`, `line_groups\col2\` — ב-RTL טור ימני הוא `col1`) **במקביל בסבב אחד** באמצעות `read_file` (`MediaResolution: "high"`). כך דף בן 30 שורות נקרא ב-6 תמונות בלבד במקום 30, ברזולוציה מלאה, עם הקשר בין-שורתי השומר על גובהי אותיות (`ל, ך, ן, ף, ץ`) ומספור שורות מונע-דילוגים.
+  2. **רק** עבור מילים מסופקות `[?]`, אזורים דהויים/פגומים או קולופון, פתח את השורה הספציפית ב-`lines\line_NNN.png` או הפעל `-CropPct "X,Y,W,H"` / `-InkMode faded` / `-Binarize`.
+  3. **לכתבי יד מרובי דפים (4+ דפים):** עבד את התיקייה במקביל (`fetch_iiif.py --jobs 4` + `enhance_manuscript.py --input-dir`) והאצל דפים בגלים מקביליים של 3–5 סוכני `paleography-transcriber` (בהתאם לכלל `context-hygiene`).
 
 ### שלב 2: זיהוי מסורת הכתב וקריאת המדריך הייעודי
 1. הפעל את עץ ההחלטה ב-[script-identification.md](./references/script-identification.md) (קנה מול נוצה → משלב → אותיות מבחן `א, ש, ל, ם` → ליגטורות) ודווח על רמת הביטחון.

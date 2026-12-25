@@ -39,7 +39,11 @@ param(
     [ValidateSet("auto", "1", "2", "3")]
     [string]$Columns = "1",
 
-    [switch]$Margins
+    [switch]$Margins,
+
+    [int]$GroupSize = 5,
+
+    [switch]$SkipSingleLines
 )
 
 $ErrorActionPreference = "Stop"
@@ -784,13 +788,59 @@ try {
                 Write-Output "Column $($c + 1): Detected $($bands.Length) lines"
                 $colW = $col.X1 - $col.X0
                 $scale = if ($colW -lt 1400) { 2.0 } else { 1.0 }
-                for ($i = 0; $i -lt $bands.Length; $i++) {
-                    $b = $bands[$i]
-                    $rect = New-Object System.Drawing.Rectangle($col.X0, $b.Y0, $colW, ($b.Y1 - $b.Y0))
-                    $lbmp = [ManuscriptLabV2]::CropAndScale($enhanced, $rect, $scale)
-                    $lname = ("line_{0:D3}_y{1:D4}-{2:D4}.png" -f ($i + 1), $b.Y0, $b.Y1)
-                    $lbmp.Save((Join-Path $colDir $lname), [System.Drawing.Imaging.ImageFormat]::Png)
-                    $lbmp.Dispose()
+                if (-not $SkipSingleLines) {
+                    for ($i = 0; $i -lt $bands.Length; $i++) {
+                        $b = $bands[$i]
+                        $rect = New-Object System.Drawing.Rectangle($col.X0, $b.Y0, $colW, ($b.Y1 - $b.Y0))
+                        $lbmp = [ManuscriptLabV2]::CropAndScale($enhanced, $rect, $scale)
+                        $lname = ("line_{0:D3}_y{1:D4}-{2:D4}.png" -f ($i + 1), $b.Y0, $b.Y1)
+                        $lbmp.Save((Join-Path $colDir $lname), [System.Drawing.Imaging.ImageFormat]::Png)
+                        $lbmp.Dispose()
+                    }
+                }
+                if ($GroupSize -gt 0 -and $bands.Length -gt 0) {
+                    $grpRoot = Join-Path $OutputDir "line_groups"
+                    $grpDir = if ($cols.Length -gt 1) { Join-Path $grpRoot ("col" + ($c + 1)) } else { $grpRoot }
+                    New-Item -ItemType Directory -Force -Path $grpDir | Out-Null
+                    $gutter = 56
+                    $font = New-Object System.Drawing.Font("Arial", 16, [System.Drawing.FontStyle]::Bold)
+                    $redBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(200, 0, 0))
+                    $sepPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(210, 210, 210), 1)
+                    try {
+                        $gi = 0
+                        for ($si = 0; $si -lt $bands.Length; $si += $GroupSize) {
+                            $gi++
+                            $ei = [Math]::Min($bands.Length, $si + $GroupSize)
+                            $gy0 = $bands[$si].Y0
+                            $gy1 = $bands[$ei - 1].Y1
+                            $gRect = New-Object System.Drawing.Rectangle($col.X0, $gy0, $colW, ($gy1 - $gy0))
+                            $gScale = if ($colW -lt 1400) { 1.5 } else { 1.0 }
+                            $crop = [ManuscriptLabV2]::CropAndScale($enhanced, $gRect, $gScale)
+                            $canvas = New-Object System.Drawing.Bitmap(($crop.Width + $gutter), $crop.Height)
+                            $g2 = [System.Drawing.Graphics]::FromImage($canvas)
+                            try {
+                                $g2.Clear([System.Drawing.Color]::White)
+                                $g2.DrawImage($crop, 0, 0)
+                                $g2.DrawLine($sepPen, $crop.Width, 0, $crop.Width, $crop.Height)
+                                for ($li = $si; $li -lt $ei; $li++) {
+                                    $midY = [int][Math]::Round((($bands[$li].Y0 + $bands[$li].Y1) / 2.0 - $gy0) * $gScale) - 10
+                                    if ($midY -lt 2) { $midY = 2 }
+                                    $g2.DrawString([string]($li + 1), $font, $redBrush, [float]($crop.Width + 8), [float]$midY)
+                                }
+                            } finally {
+                                $g2.Dispose()
+                                $crop.Dispose()
+                            }
+                            $gname = ("group_{0:D2}_L{1:D2}-{2:D2}.png" -f $gi, ($si + 1), $ei)
+                            $canvas.Save((Join-Path $grpDir $gname), [System.Drawing.Imaging.ImageFormat]::Png)
+                            $canvas.Dispose()
+                        }
+                    } finally {
+                        $font.Dispose()
+                        $redBrush.Dispose()
+                        $sepPen.Dispose()
+                    }
+                    Write-Output "Column $($c + 1): Saved $gi numbered line-group strips ($GroupSize lines/strip) in $grpDir"
                 }
             }
             Write-Output "Detected $totalLines lines total"
