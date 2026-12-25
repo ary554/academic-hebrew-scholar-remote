@@ -105,6 +105,142 @@ def adaptive_binarize(gray: Image.Image, window: int = 25, offset: int = 12) -> 
     return diff.point(lambda d: 0 if d > offset else 255)
 
 
+def remove_bleed_through(img: Image.Image, radius: int = 18, strength: float = 0.36) -> Image.Image:
+    """
+    Suppresses verso ink bleed-through / show-through on paper manuscripts (common in
+    Ashkenazi & Italian cursive) while preserving crisp foreground ink strokes.
+    Pure C-level Pillow ops (local parchment background subtraction + adaptive knee LUT).
+    """
+    gray = img.convert("L")
+    bg = gray.filter(ImageFilter.BoxBlur(radius=radius))
+    depth = ImageChops.subtract(bg, gray)
+    # Estimate peak foreground ink depth via histogram (98th percentile of non-zero ink)
+    hist = depth.histogram()
+    total = sum(hist[1:]) or 1
+    acc = 0
+    p98 = 60
+    for val in range(1, 256):
+        acc += hist[val]
+        if acc >= total * 0.98:
+            p98 = max(25, val)
+            break
+    cut = int(p98 * strength)
+    span = max(12, p98 - cut)
+
+    def _lut(d: int) -> int:
+        if d <= cut:
+            return 255
+        norm = min(1.0, (d - cut) / span)
+        return max(0, min(255, int(round(255 * (1.0 - norm)))))
+
+    cleaned = depth.point(_lut)
+    return ImageOps.autocontrast(cleaned, cutoff=1)
+
+
+def build_word_quad(img: Image.Image, crop_pct: str, ink_mode: str, out_path: Path) -> Path:
+    """
+    Creates a single 2x2 diagnostic zoom image (3x) for a doubtful [?] word:
+      TL: Original Color (3x)      | TR: Local High-Contrast (3x)
+      BL: Bleed-Through Clean (3x) | BR: Inverted Negative (3x)
+    """
+    parts = [float(p.strip()) for p in crop_pct.split(",")]
+    if len(parts) != 4:
+        raise ValueError("--word-quad requires 4 comma-separated percentages: X,Y,W,H")
+    x0 = int(img.width * parts[0] / 100.0)
+    y0 = int(img.height * parts[1] / 100.0)
+    x1 = int(img.width * min(100.0, parts[0] + parts[2]) / 100.0)
+    y1 = int(img.height * min(100.0, parts[1] + parts[3]) / 100.0)
+    crop = img.crop((x0, y0, max(x0 + 4, x1), max(y0 + 4, y1))).convert("RGB")
+    z = crop.resize((crop.width * 3, crop.height * 3), Image.Resampling.BICUBIC)
+
+    z_enh, z_gray = enhance_image(z, "faded" if ink_mode == "auto" else ink_mode)
+    z_clean = remove_bleed_through(z).convert("RGB")
+    z_neg = ImageOps.invert(z_gray).convert("RGB")
+
+    pw, ph = z.size
+    hdr = 26
+    pad = 8
+    canvas = Image.new("RGB", (pw * 2 + pad * 3, (ph + hdr) * 2 + pad * 3), (245, 245, 245))
+    draw = ImageDraw.Draw(canvas)
+    panels = [
+        (0, 0, "1. Original Color (3x)", z),
+        (1, 0, "2. High Contrast / Unsharp (3x)", z_enh),
+        (0, 1, "3. Bleed-Through Cleaned (3x)", z_clean),
+        (1, 1, "4. Inverted Negative (3x)", z_neg),
+    ]
+    for col_i, row_i, title, pane in panels:
+        px = pad + col_i * (pw + pad)
+        py = pad + row_i * (ph + hdr + pad)
+        draw.rectangle([px, py, px + pw, py + hdr], fill=(35, 35, 40))
+        draw.text((px + 8, py + 6), title, fill=(255, 255, 255))
+        canvas.paste(pane, (px, py + hdr))
+    canvas.save(out_path)
+    return out_path
+
+
+def _find_valley_seam(gray_strip: Image.Image) -> List[int]:
+    """
+    Dynamic-programming minimum-ink horizontal seam across a narrow strip between two lines.
+    Avoids slicing ascenders (ל) and descenders (ך/ן/ף/ץ) in wavy Ashkenazi/Italian cursive.
+    """
+    w, h = gray_strip.size
+    if h <= 2 or w <= 2:
+        return [h // 2] * max(w, 1)
+    # Work at reduced width for speed (~300px), then interpolate back to full width
+    sw = min(w, 300)
+    small = gray_strip.resize((sw, h), Image.Resampling.BILINEAR) if w > sw else gray_strip
+    pix = small.tobytes()
+    # Cost = ink darkness (255 - gray); slight penalty for vertical steps
+    dp = [float(255 - pix[y * sw]) for y in range(h)]
+    back = [[0] * sw for _ in range(h)]
+    step_pen = 6.0
+    for x in range(1, sw):
+        ndp = [0.0] * h
+        for y in range(h):
+            best_c = dp[y]
+            best_p = y
+            if y > 0 and dp[y - 1] + step_pen < best_c:
+                best_c = dp[y - 1] + step_pen
+                best_p = y - 1
+            if y + 1 < h and dp[y + 1] + step_pen < best_c:
+                best_c = dp[y + 1] + step_pen
+                best_p = y + 1
+            ndp[y] = best_c + (255 - pix[y * sw + x])
+            back[y][x] = best_p
+        dp = ndp
+    y = min(range(h), key=lambda r: dp[r])
+    seam_small = [0] * sw
+    for x in range(sw - 1, -1, -1):
+        seam_small[x] = y
+        y = back[y][x]
+    if sw == w:
+        return seam_small
+    scale = (sw - 1) / max(w - 1, 1)
+    return [seam_small[int(round(x * scale))] for x in range(w)]
+
+
+def _crop_line_with_seams(
+    enhanced: Image.Image,
+    cx0: int,
+    cx1: int,
+    y0: int,
+    y1: int,
+    top_seam: List[int],
+    bot_seam: List[int],
+) -> Image.Image:
+    """Crops line (y0..y1) and masks pixels outside top_seam..bot_seam to white."""
+    crop = enhanced.crop((cx0, y0, cx1, y1)).convert("RGB")
+    w, h = crop.size
+    mask = Image.new("L", (w, h), 0)
+    mdraw = ImageDraw.Draw(mask)
+    for x in range(w):
+        ty = max(0, min(h - 1, top_seam[x] - y0))
+        by = max(ty, min(h - 1, bot_seam[x] - y0))
+        mdraw.line([(x, ty), (x, by)], fill=255)
+    bg = Image.new("RGB", (w, h), (255, 255, 255))
+    return Image.composite(crop, bg, mask)
+
+
 def detect_columns_rtl(gray: Image.Image, mode: str) -> List[Tuple[int, int]]:
     """Return list of (x0, x1) columns in RTL reading order (right column first)."""
     w, _ = gray.size
@@ -223,6 +359,10 @@ def process_single_image(in_path: Path, out_dir: Path, args: argparse.Namespace)
         zoom_enh.save(zoom_path)
         return f"Saved zoom crop: {zoom_path}"
 
+    if args.word_quad:
+        qp = build_word_quad(img, args.word_quad, args.ink_mode, out_dir / "word_quad_3x.png")
+        return f"Saved 4-view word diagnostic quad: {qp}"
+
     skew_angle = 0.0
     if args.deskew:
         img, skew_angle = auto_deskew(img)
@@ -230,6 +370,9 @@ def process_single_image(in_path: Path, out_dir: Path, args: argparse.Namespace)
     enhanced, gray = enhance_image(img, args.ink_mode)
     enhanced.save(out_dir / "01_enhanced.png")
     gray.save(out_dir / "02_grayscale_highcontrast.png")
+
+    if args.bleed_through:
+        remove_bleed_through(img).save(out_dir / "05_bleed_cleaned.png")
 
     if args.ink_mode == "red":
         extract_red_ink(img).save(out_dir / "04_red_ink.png")
@@ -250,9 +393,27 @@ def process_single_image(in_path: Path, out_dir: Path, args: argparse.Namespace)
             sub_dir = out_dir / "lines" / (f"col{ci}" if len(cols) > 1 else "")
             if not args.skip_single_lines:
                 sub_dir.mkdir(parents=True, exist_ok=True)
+            # Optional wavy-line valley seams for crowded cursive (Ashkenazi / Italian)
+            seams: List[List[int]] = []
+            if args.seam_lines and len(bands) > 1:
+                col_w = cx1 - cx0
+                seams.append([bands[0][0]] * col_w)
+                for bi in range(len(bands) - 1):
+                    mid_top = max(0, (bands[bi][0] + bands[bi][1]) // 2)
+                    mid_bot = min(gray.height, (bands[bi + 1][0] + bands[bi + 1][1]) // 2)
+                    strip = col_gray.crop((0, mid_top, col_w, max(mid_top + 3, mid_bot)))
+                    local_seam = _find_valley_seam(strip)
+                    seams.append([mid_top + sy for sy in local_seam])
+                seams.append([bands[-1][1]] * col_w)
             for li, (y0, y1) in enumerate(bands, start=1):
                 if not args.skip_single_lines:
-                    line_img = enhanced.crop((cx0, y0, cx1, y1))
+                    if seams:
+                        ts, bs = seams[li - 1], seams[li]
+                        sy0 = max(0, min(y0, min(ts)))
+                        sy1 = min(gray.height, max(y1, max(bs)))
+                        line_img = _crop_line_with_seams(enhanced, cx0, cx1, sy0, sy1, ts, bs)
+                    else:
+                        line_img = enhanced.crop((cx0, y0, cx1, y1))
                     line_img.save(sub_dir / f"line_{li:02d}.png")
                 draw.rectangle([cx0 + 2, y0, cx1 - 2, y1], outline=(200, 30, 30), width=2)
                 draw.text((cx1 - 36, y0 + 2), f"{li}", fill=(200, 0, 0))
@@ -283,7 +444,10 @@ def main() -> None:
     ap.add_argument("--columns", choices=["auto", "1", "2"], default="auto", help="Column layout (RTL order).")
     ap.add_argument("--ink-mode", choices=["auto", "black", "brown", "red", "faded"], default="auto")
     ap.add_argument("--binarize", action="store_true", help="Also generate adaptive binarized image.")
+    ap.add_argument("--bleed-through", action="store_true", help="Also generate verso bleed-through cleaned image (05_bleed_cleaned.png).")
+    ap.add_argument("--seam-lines", action="store_true", help="Use wavy valley-path seams when slicing individual lines (for crowded cursive).")
     ap.add_argument("--crop-pct", default="", help="Optional X,Y,W,H percentage crop magnified 2.5x.")
+    ap.add_argument("--word-quad", default="", help="Optional X,Y,W,H percentage crop -> 4-view 3x diagnostic quad (word_quad_3x.png).")
     ap.add_argument("--jobs", type=int, default=max(1, min(4, os.cpu_count() or 2)), help="Parallel workers for --input-dir.")
     args = ap.parse_args()
 

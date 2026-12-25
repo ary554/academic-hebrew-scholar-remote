@@ -34,12 +34,16 @@ python3 "<SKILL_DIR>/scripts/enhance_manuscript.py" --input "<PATH_TO_IMAGE>" --
   - `-Binarize` (בינאריזציית Sauvola → `06_binarized.png`).
   - `-Margins` (גזירת שוליים חיצוניים למסורה ולגלוסות → `margins\`).
   - `-GroupSize 5` (ברירת מחדל: `5` — יוצר רצועות קריאה ממוספרות ב-`line_groups\` של 5 שורות ברזולוציה מלאה עם שוליים לבנים ומספור שורות אדום מחוץ לטקסט; ניתן להוסיף `-SkipSingleLines` / `--skip-single-lines` כשרוצים מהירות מרבית ללא קבצי שורה בודדת).
+  - `--bleed-through` (ב-`enhance_manuscript.py`: ניקוי דיו חודרת מצדו השני של הנייר → `05_bleed_cleaned.png`, קריטי לכתב אשכנזי ואיטלקי רהוט).
+  - `--seam-lines` (ב-`enhance_manuscript.py`: חיתוך שורות לפי נתיב-עמק מפותל למניעת קטיעת `ל` ו-`ך/ן/ף/ץ` בשורות גליות/צפופות).
+  - `--word-quad "X,Y,W,H"` (ב-`enhance_manuscript.py`: תמונה אחת מרובעת בהגדלה ×3 של מילה מסופקת ב-4 תצוגות: צבע מקורי | ניגודיות מקומית | ניקוי Bleed-Through | היפוך צבעים Negative).
   - `--input-dir <DIR> --jobs 4` (ב-`enhance_manuscript.py`: עיבוד אצווה מקבילי של תיקיית דפים שלמה).
   - `-CropPct "X,Y,W,H"` (תקריב `2.5x` למילה מסופקת או תאריך קולופון).
 - **פרוטוקול קריאה מהיר באיכות מלאה (5× מהיר יותר, ללא פשרה בדיוק):**
-  1. קרא תחילה את `07_lines_overview.png` יחד עם **כל** רצועות `line_groups\group_*.png` (או `line_groups\col1\`, `line_groups\col2\` — ב-RTL טור ימני הוא `col1`) **במקביל בסבב אחד** באמצעות `read_file` (`MediaResolution: "high"`). כך דף בן 30 שורות נקרא ב-6 תמונות בלבד במקום 30, ברזולוציה מלאה, עם הקשר בין-שורתי השומר על גובהי אותיות (`ל, ך, ן, ף, ץ`) ומספור שורות מונע-דילוגים.
-  2. **רק** עבור מילים מסופקות `[?]`, אזורים דהויים/פגומים או קולופון, פתח את השורה הספציפית ב-`lines\line_NNN.png` או הפעל `-CropPct "X,Y,W,H"` / `-InkMode faded` / `-Binarize`.
-  3. **לכתבי יד מרובי דפים (4+ דפים):** עבד את התיקייה במקביל (`fetch_iiif.py --jobs 4` + `enhance_manuscript.py --input-dir`) והאצל דפים בגלים מקביליים של 3–5 סוכני `paleography-transcriber` (בהתאם לכלל `context-hygiene`).
+  1. קרא תחילה את `07_lines_overview.png` יחד עם **כל** רצועות `line_groups\group_*.png` (או `line_groups\col1\`, `line_groups\col2\` — ב-RTL טור ימני הוא `col1`) **במקביל בסבב אחד** באמצעות `read_file` (`MediaResolution: "high"`). אם קיימים לוחות השוואה ב-`references/visual_charts/` למסורת זו או `scribe_anchor.png` לפרויקט — טען אותם במקביל.
+  2. **אימות דו-מעברי ממוקד למילים מסופקות `[?]` בלבד:** רק עבור מילים מסופקות `[?]`, אזורים דהויים/פגומים או קולופון — הפק תקריב 4-תצוגות (`--word-quad "X,Y,W,H"`), ובצע קריאה עיוורת חוזרת. ניתן להיעזר ב-[disambiguate_word.py](./scripts/disambiguate_word.py) לקבלת מועמדים פלאוגרפיים לפי טבלת בלבולי המסורת — **ורק לאחר מכן** לאמת כל אות ויזואלית מול התמונה.
+  3. **טיוטת HTR עוגן לכתבים רהוטים קשים (אופציונלי, Kraken):** כשמותקן `kraken`, הרץ [run_htr.py](./scripts/run_htr.py) (`--model ashkenazi|italian|sephardi|general`) להפקת חיתוך קווי-בסיס + טיוטת עוגן ממוכנת ממודלים מאומתים מ-Zenodo, ואמת אותה שורה-אחר-שורה מול `line_groups\`.
+  4. **לכתבי יד מרובי דפים (4+ דפים):** עבד את התיקייה במקביל (`fetch_iiif.py --jobs 4` + `enhance_manuscript.py --input-dir`) והאצל דפים בגלים מקביליים של 3–5 סוכני `paleography-transcriber` (בהתאם לכלל `context-hygiene`).
 
 ### שלב 2: זיהוי מסורת הכתב וקריאת המדריך הייעודי
 1. הפעל את עץ ההחלטה ב-[script-identification.md](./references/script-identification.md) (קנה מול נוצה → משלב → אותיות מבחן `א, ש, ל, ם` → ליגטורות) ודווח על רמת הביטחון.
@@ -49,8 +53,21 @@ python3 "<SKILL_DIR>/scripts/enhance_manuscript.py" --input "<PATH_TO_IMAGE>" --
    - לערבית-יהודית, לוחות שנה (`לשטרות`, `ליצירה`, `לחורבן`, `להג'רה`) ונוסחאות גניזה: [paleography-and-judeo-arabic.md](./references/paleography-and-judeo-arabic.md).
    - ללעזי רש"י ולעזים איטלקיים/פרובנסליים: [rashi-laazim-method.md](./references/rashi-laazim-method.md).
 
-### שלב 3: בניית "לוח האלפבית של הסופר" (Scribe's Alphabet)
-לפני הכרעה במילים קשות, אסוף 5–10 מילים ודאיות באותו דף ומפה את צורות האותיות הדומות (`ב/כ`, `ד/ר`, `ה/ח/ת`, `ו/י/ז/ן`, `ע/צ`, `ס/ם`) אצל הסופר הספציפי (ראה חלק ב' ב-[script-identification.md](./references/script-identification.md)).
+### שלב 3: בניית "עוגן סופר ויזואלי" מתעדכן (`scribe_anchor.py`)
+1. בדף הראשון, אסוף 3–5 שורות ודאיות לחלוטין (ללא `[?]`) ומפה את האותיות המבלבלות (`ב/כ`, `ד/ר`, `ה/ח/ת`, `ו/י/ז/ן`, `ע/צ`, `ס/ם`) באמצעות [scribe_anchor.py](./scripts/scribe_anchor.py) — היוצר את `scribe_anchor.png` + `scribe_anchor.md` + מדד כיסוי אלפבית (מתוך 27 אותיות):
+```bash
+python3 "<SKILL_DIR>/scripts/scribe_anchor.py" add --dir "<ANCHOR_DIR>" --image "<LINE_PNG>" --text "<VERIFIED_TEXT>" --folio "1r" --line 4 --tradition ashkenazi-cursive
+```
+2. **עדכון ואימות מדורג לאחר 3–5 דפים (חובה בכתבים רהוטים קשים):** לאחר קריאת כמה דפים נוספים, כשיד הסופר מוכרת ב-100% ודאות, הוסף שורות נקיות יותר עם `--verified-pass 2` (בפרט שורות המשלימות אותיות חסרות בכיסוי האלפבית), הסר במידת הצורך דגימה מוקדמת עם `prune`, והרץ `refine` לבחירה אוטומטית של 5–6 השורות הנקיות ביותר המכסות את מרב האלפבית:
+```bash
+python3 "<SKILL_DIR>/scripts/scribe_anchor.py" refine --dir "<ANCHOR_DIR>" --max-lines 6
+```
+3. בכל דף חדש של אותו סופר (וכן בכל סוכן משנה `paleography-transcriber`), טען את `scribe_anchor.png` + `scribe_anchor.md` כרפרנס ויזואלי חי לפני הקריאה.
+4. **פתיחת עמימות פלאוגרפית (`disambiguate_word.py`):** למילה מסופקת בכתב קשה, הרץ:
+```bash
+python3 "<SKILL_DIR>/scripts/disambiguate_word.py" --pattern "ו[בכ]ת[דר]" --tradition ashkenazi-cursive --context-dir "<DRAFTS_DIR>"
+```
+   ואמת כל מועמד ויזואלית מול תקריב `--word-quad` בתמונה (לעולם אין לקבל מועמד בלי אימות עין).
 
 ### שלב 4: פתיחת קיצורים וראשי תיבות (`expand_abbreviations.py`)
 הרץ את התעתוק הראשוני דרך [expand_abbreviations.py](./scripts/expand_abbreviations.py) והכרע בין הפתיחות האפשריות לפי ההקשר:
