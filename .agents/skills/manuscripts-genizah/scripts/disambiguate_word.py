@@ -24,9 +24,12 @@ import itertools
 import json
 import re
 import sys
+import urllib.parse
+import urllib.request
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Dict, List, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 DICT_PATH = Path(__file__).resolve().parent.parent / "references" / "abbreviations.json"
 
@@ -129,6 +132,47 @@ def build_context_vocab(paths: List[Path]) -> Counter:
     return vocab
 
 
+def lookup_sefaria_word(word: str, timeout: int = 8) -> Optional[str]:
+    """Checks Sefaria's lexicon API (Jastrow/Klein/BDB/Even-Shoshan) for a real attested word."""
+    url = "https://www.sefaria.org/api/words/" + urllib.parse.quote(word)
+    req = urllib.request.Request(url, headers={"User-Agent": "academic-hebrew-scholar/3.3"})
+    try:
+        data = json.loads(urllib.request.urlopen(req, timeout=timeout).read().decode("utf-8"))
+        if isinstance(data, list) and data:
+            heads = []
+            for item in data[:2]:
+                hw = (item.get("headword") or "").strip()
+                lex = (item.get("parent_lexicon") or "").strip()
+                if hw:
+                    heads.append(f"{hw} ({lex})" if lex else hw)
+            return ", ".join(heads) if heads else "מתועד בספריא"
+    except Exception:
+        return None
+    return None
+
+
+def lookup_otzaria_book(words: List[str], book_filter: str) -> Dict[str, int]:
+    """Counts occurrences of candidate words in local Otzaria books matching `book_filter`."""
+    mcp_dir = Path(__file__).resolve().parents[3] / "mcp"
+    if not (mcp_dir / "scholar_sources_mcp.py").exists():
+        return {}
+    sys.path.insert(0, str(mcp_dir))
+    try:
+        import scholar_sources_mcp as mcp  # type: ignore
+        counts: Dict[str, int] = {}
+        for w in words:
+            res = mcp.otzaria_search_text(query=w, book_title_contains=book_filter, max_results=5)
+            hits = res.get("results") or []
+            if hits:
+                counts[w] = len(hits)
+        return counts
+    except Exception:
+        return {}
+    finally:
+        if str(mcp_dir) in sys.path:
+            sys.path.remove(str(mcp_dir))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Paleographic confusion disambiguator for hard Hebrew scripts.")
     g = ap.add_mutually_exclusive_group(required=True)
@@ -138,6 +182,8 @@ def main() -> None:
     ap.add_argument("--max-edits", type=int, default=1, help="Max letter confusions for --word (default 1).")
     ap.add_argument("--context-file", action="append", default=[], help="Already-transcribed file(s) from the same manuscript.")
     ap.add_argument("--context-dir", action="append", default=[], help="Directory of already-transcribed pages.")
+    ap.add_argument("--use-sefaria", action="store_true", help="Verify candidates against Sefaria lexicon (Jastrow/Klein/BDB).")
+    ap.add_argument("--otzaria-book", default="", help="Optional local Otzaria book title filter to verify candidates in rabbinic corpus.")
     ap.add_argument("--top", type=int, default=15, help="Max ranked candidates to show.")
     args = ap.parse_args()
 
@@ -150,20 +196,40 @@ def main() -> None:
     else:
         cands = generate_confusions(args.word, args.tradition, args.max_edits)
 
+    # Optional fast parallel Sefaria lexicon check (up to 40 candidates)
+    sef_hits: Dict[str, str] = {}
+    if args.use_sefaria and cands:
+        probe = [c for c, _ in cands[:40]]
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for w, hit in zip(probe, pool.map(lookup_sefaria_word, probe)):
+                if hit:
+                    sef_hits[w] = hit
+
+    # Optional local Otzaria verification against a focused book/corpus
+    otz_hits: Dict[str, int] = {}
+    if args.otzaria_book and cands:
+        probe = [c for c, _ in cands[:25]]
+        otz_hits = lookup_otzaria_book(probe, args.otzaria_book)
+
     scored = []
     for cand, dist in cands:
         ms_freq = vocab.get(cand, 0)
         abbr_hit = abbr_table.get(cand)
-        # Also check stripped 1-letter prefix in abbreviations
         if not abbr_hit and len(cand) > 2 and cand[0] in "והבכלמשד":
             abbr_hit = abbr_table.get(cand[1:])
-        score = ms_freq * 10 + (15 if abbr_hit else 0) - dist * 2
-        if ms_freq > 0 or abbr_hit or len(cands) <= 25:
+        sef_info = sef_hits.get(cand)
+        otz_cnt = otz_hits.get(cand, 0)
+        score = ms_freq * 10 + (15 if abbr_hit else 0) + (12 if sef_info else 0) + otz_cnt * 4 - dist * 2
+        if ms_freq > 0 or abbr_hit or sef_info or otz_cnt > 0 or (not args.use_sefaria and len(cands) <= 25):
             notes = []
             if ms_freq > 0:
                 notes.append(f"מופיע {ms_freq}× בדפי כתה\"י")
             if abbr_hit:
                 notes.append("קיצור: " + " / ".join(abbr_hit.get("expansions", [])[:2]))
+            if sef_info:
+                notes.append(f"מילון ספריא: {sef_info}")
+            if otz_cnt > 0:
+                notes.append(f"אוצריא ({args.otzaria_book}): {otz_cnt}+ מופעים")
             scored.append((score, -dist, cand, dist, " ; ".join(notes) or "מועמד פלאוגרפי"))
 
     scored.sort(key=lambda x: (-x[0], -x[1], x[2]))

@@ -43,6 +43,9 @@ jobs:
           test -s /tmp/ci_test.tex
           python3 .agents/skills/book-design-edition/scripts/render_pages.py --help >/dev/null
           python3 .agents/skills/manuscripts-genizah/scripts/enhance_manuscript.py --help >/dev/null
+          python3 .agents/skills/manuscripts-genizah/scripts/scribe_anchor.py --help >/dev/null
+          python3 .agents/skills/manuscripts-genizah/scripts/disambiguate_word.py --help >/dev/null
+          python3 .agents/skills/manuscripts-genizah/scripts/run_htr.py list-models >/dev/null
           python3 .agents/skills/manuscripts-genizah/scripts/expand_abbreviations.py --help >/dev/null
           python3 .agents/skills/manuscripts-genizah/scripts/collate_witnesses.py --help >/dev/null
           python3 .agents/skills/textual-criticism-and-sources/scripts/search_sources.py --help >/dev/null
